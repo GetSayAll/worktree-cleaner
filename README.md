@@ -14,7 +14,10 @@ never through `rm -rf`.
 
 ## Screenshots
 
-The four pages, in the order a cleanup takes.
+The four pages, in the order a cleanup takes. Choose a platform.
+
+<details name="screenshots" open>
+<summary>macOS</summary>
 
 ![The Project page, with no repository chosen yet](docs/screenshots/project.webp)
 
@@ -31,6 +34,29 @@ The four pages, in the order a cleanup takes.
 ![The Cleanup plan page, reviewed before anything is executed](docs/screenshots/cleanup-plan.webp)
 
 *Cleanup plan — the whole plan is shown before anything is executed.*
+
+</details>
+
+<details name="screenshots">
+<summary>Windows (Chinese UI)</summary>
+
+![The Project page in Chinese on Windows, with no repository chosen yet](docs/screenshots/windows/project.webp)
+
+*Project — pick a repository by path, folder picker, or drag and drop.*
+
+![The scan in progress in Chinese on Windows, with each read-only phase listed](docs/screenshots/windows/scanning.webp)
+
+*Scanning — read-only, with every phase listed as it runs.*
+
+![The Overview page in Chinese on Windows, listing every worktree and build artifact with its verdict](docs/screenshots/windows/overview.webp)
+
+*Overview — every worktree and artifact, with its verdict and the evidence behind it.*
+
+![The Cleanup plan page in Chinese on Windows, reviewed before anything is executed](docs/screenshots/windows/cleanup-plan.webp)
+
+*Cleanup plan — the whole plan is shown before anything is executed.*
+
+</details>
 
 ---
 
@@ -66,6 +92,14 @@ line-ending, case, file-mode and symlink settings are honored.
   Claude Code, WorkBuddy, Cursor, Aider, or a person with `git worktree add`.
   The layout of any agent's directory is never assumed; only standard Git
   metadata is read.
+- **Finds independent local clones** of the selected repository by comparing the
+  `origin` remote in the repository's parent folder, and can scan all of them in
+  one action. Each clone remains a separate repository with its own snapshot and
+  cleanup plan.
+- **Removes a redundant clone as a whole.** When its main worktree is clean and
+  every linked worktree is Safe, the clone can be moved to the system Trash; linked
+  worktrees are removed through Git first, and any failed removal leaves the main
+  clone in place.
 - **Reads the state of each one**: branch, working-tree status, last commit,
   upstream, whether it is merged, whether it is locked.
 - **Finds build artifacts** — `node_modules`, `target`, `dist`, `build`, and the
@@ -113,9 +147,14 @@ These are the rules the code is written around, and the tests assert them:
 - A worktree is removed through Git's worktree API (gix) and is permanent; the
   branch ref remains. Its metadata is pruned afterwards. No raw directory delete
   is used.
+- A whole clone is never deleted in place. It can leave only through the separate
+  whole-clone removal action, which removes its Safe linked worktrees through Git and
+  then moves the complete clone to the system Trash. The main worktree remains
+  protected from the ordinary worktree plan.
 - A clean worktree may be Safe without a merged branch only when its branch ref
   remains and every ignored entry is proven disposable: a Safe artifact record, a
-  verified reproducible nested checkout, or an empty file or directory.
+  verified reproducible nested checkout, Finder's `.DS_Store` metadata, or an empty
+  file or directory.
 - Every deletion decision is backed by a reason that names what was observed.
 - An item that cannot be verified is *needs review*, never *safe*.
 - The initial scan and the execution re-check use the same rules. A verdict
