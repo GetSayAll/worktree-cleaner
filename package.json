@@ -14,7 +14,8 @@
     "lint:rust": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "tauri:build:store": "tauri build --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows.store.conf.json"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.8.0",

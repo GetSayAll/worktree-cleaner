@@ -55,12 +55,52 @@ describe("the release assets", () => {
     expect(readFileSync(join(out, "Worktree-Cleaner_0.1.0_macos_universal.dmg"), "utf8")).toBe("image");
   });
 
+  it("keeps the Store installer and the updater installer apart", () => {
+    const bundle = scratch();
+    const out = scratch();
+    mkdirSync(join(bundle, "nsis"), { recursive: true });
+    mkdirSync(join(bundle, "nsis-updater"), { recursive: true });
+    writeFileSync(join(bundle, "nsis", "Worktree-Cleaner_0.1.0_x86_64-setup.exe"), "store");
+    writeFileSync(
+      join(bundle, "nsis-updater", "Worktree-Cleaner_0.1.0_x86_64-setup.exe"),
+      "updater"
+    );
+    writeFileSync(
+      join(bundle, "nsis-updater", "Worktree-Cleaner_0.1.0_x86_64-setup.exe.sig"),
+      "signature"
+    );
+
+    const copied = collectArtifacts({
+      bundleDir: bundle,
+      outDir: out,
+      version: "0.1.0",
+      platform: "windows",
+      arch: "x86_64"
+    });
+
+    expect(copied).toHaveLength(3);
+    expect(readFileSync(join(out, "Worktree-Cleaner_0.1.0_windows_x86_64-setup.exe"), "utf8")).toBe(
+      "store"
+    );
+    expect(
+      readFileSync(join(out, "Worktree-Cleaner_0.1.0_windows_x86_64-updater-setup.exe"), "utf8")
+    ).toBe("updater");
+    expect(
+      readFileSync(
+        join(out, "Worktree-Cleaner_0.1.0_windows_x86_64-updater-setup.exe.sig"),
+        "utf8"
+      )
+    ).toBe("signature");
+  });
+
   it("writes a manifest the updater can read", () => {
     const dir = scratch();
     writeFileSync(join(dir, "Worktree-Cleaner_0.1.0_macos_universal.app.tar.gz"), "archive");
     writeFileSync(join(dir, "Worktree-Cleaner_0.1.0_macos_universal.app.tar.gz.sig"), "the-signature");
     writeFileSync(join(dir, "Worktree-Cleaner_0.1.0_windows_x86_64-setup.exe"), "installer");
-    writeFileSync(join(dir, "Worktree-Cleaner_0.1.0_windows_x86_64-setup.exe.sig"), "another-signature");
+    writeFileSync(join(dir, "Worktree-Cleaner_0.1.0_windows_x86_64-setup.exe.sig"), "store-signature");
+    writeFileSync(join(dir, "Worktree-Cleaner_0.1.0_windows_x86_64-updater-setup.exe"), "updater");
+    writeFileSync(join(dir, "Worktree-Cleaner_0.1.0_windows_x86_64-updater-setup.exe.sig"), "another-signature");
 
     const manifest = buildManifest({
       dir,
@@ -80,6 +120,9 @@ describe("the release assets", () => {
       "https://github.com/GetSayAll/worktree-cleaner/releases/download/v0.1.0/Worktree-Cleaner_0.1.0_macos_universal.app.tar.gz"
     );
     expect(manifest.platforms["windows-x86_64"].signature).toBe("another-signature");
+    expect(manifest.platforms["windows-x86_64"].url).toBe(
+      "https://github.com/GetSayAll/worktree-cleaner/releases/download/v0.1.0/Worktree-Cleaner_0.1.0_windows_x86_64-updater-setup.exe"
+    );
   });
 
   it("publishes nothing that was not signed", () => {

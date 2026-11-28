@@ -684,17 +684,25 @@ Form C is the form that ships. Two rules make it installable by anybody, without
 a development environment:
 
 1. **One download, no prerequisites.** macOS gets a `.dmg` with a universal
-   application inside; Windows gets one NSIS installer for the current user. The
-   application carries its own runtime: there is nothing to install, nothing to
-   keep up to date and no server to run. Git is linked in (libgit2 for reads and
-   gix for worktree removal), so there is no `git` program and no Xcode Command
-   Line Tools requirement.
+   application inside; Windows gets one NSIS installer for the current user. A
+   second Windows NSIS build, with the WebView2 offline installer, is submitted
+   to Microsoft Store as an EXE/MSI app, where the Store delivers the package but
+   does not update it. The application carries its own runtime: there is nothing
+   to install, nothing to keep up to date and no server to run. Git is linked in
+   (libgit2 for reads and gix for worktree removal), so there is no `git` program
+   and no Xcode Command Line Tools requirement.
 2. **The application updates itself.** At launch it checks the project's own
    release page once, and if a newer version exists it says which version it
    found and offers the download and the restart. Every published artifact is
    signed, and the signature is verified against a public key inside the
    application, so an artifact that does not verify is refused rather than
    installed.
+
+Microsoft Store does not update EXE/MSI apps, so the Store build keeps this
+update path and D25. The Store package is built with the offline WebView2
+installer so that it is a standalone installer; the smaller updater package is
+built separately and is what `latest.json` points to. A future MSIX distribution
+would move updates to the Store and would replace D25, not amend it.
 
 The update check is the only request the application makes. There is no
 telemetry, no usage data and no machine identifier — the promise the tool makes
