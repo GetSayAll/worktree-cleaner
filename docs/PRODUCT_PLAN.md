@@ -726,9 +726,16 @@ installer so that it is a standalone installer; the smaller updater package is
 built separately and is what `latest.json` points to. A future MSIX distribution
 would move updates to the Store and would replace D25, not amend it.
 
+The build-time channel is `direct`, `mas` or `microsoft-store`. Direct and
+Microsoft Store EXE/MSI builds check the GitHub feed; the Mac App Store build
+makes no update request and is updated by the App Store. The channel is baked
+into the bundle, not chosen at runtime. `docs/DISTRIBUTION.md` has the build and
+secret split; D33 records the decision.
+
 The update check is the only request the application makes. There is no
 telemetry, no usage data and no machine identifier — the promise the tool makes
 about the user's files has to hold for the network too, not only for the disk.
 
-This is D25 in `DEV_CONTRACT.md`; `docs/RELEASE.md` has the release process.
+This is D25 for the direct and Microsoft Store builds; the Mac App Store build
+is store-managed under D33. `docs/RELEASE.md` has the release process.
 

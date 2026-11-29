@@ -211,6 +211,7 @@ are made in every form the project ships.
 | `docs/DEV_CONTRACT.md` | the development constraints and the acceptance criteria |
 | `docs/DISK_HYGIENE.md` | the disk-hygiene policy the audit implements |
 | `docs/RELEASE.md` | how a release is cut, signed and published |
+| `docs/DISTRIBUTION.md` | the one-source, three-channel build and secret model |
 | `docs/MICROSOFT_STORE.md` | how the Windows build is prepared for Microsoft Store review |
 | `docs/WORKTREE_TRIAGE.md` | how a worktree is judged |
 | `ATTRIBUTION.md` | the bundled typefaces and what they are licensed under |

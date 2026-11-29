@@ -251,7 +251,8 @@ key has been found, but no private key"* and the publish job never runs.
 The Windows release job still needs the updater key for the direct and updater
 packages. The Store package needs the Windows code-signing identity instead; it
 does not carry a Tauri updater signature. That identity is not configured yet;
-`docs/MICROSOFT_STORE.md` lists what it has to provide.
+`docs/MICROSOFT_STORE.md` lists what it has to provide. The Mac App Store and
+Microsoft Store environments are listed in `docs/DISTRIBUTION.md`.
 
 Two properties of this route are worth knowing before the first run:
 
@@ -306,6 +307,11 @@ release, and each one has caught something.
 The Windows CI job uploads its unsigned Store installer as
 `windows-installer-unsigned`; use that one for the checks below before a tag, and
 repeat them on the signed Store installer before submitting it.
+
+The draft release also carries the direct Windows installer. Run the install,
+Recycle Bin, scan, path and silent-uninstall checks on that file too. It uses the
+WebView2 bootstrapper, so the offline-runtime check is Store-only; `signtool`
+also applies to the Store package until the direct build is Authenticode-signed.
 
 - [ ] Download the `.exe`, install it as the current user, and run it. **No
       terminal window opens** — not at the end of the installation, where the
@@ -367,6 +373,8 @@ and listing checklist. For each release:
 - [ ] Bump the version and build the Store package with
       `pnpm tauri:build:store` on a Windows machine after the signing identity is
       configured.
+- [ ] Confirm the build reports the `microsoft-store` channel; it still checks
+      the GitHub feed and says so in Settings.
 - [ ] Sign it and run `signtool verify /pa /all` on the installer and installed
       PE files.
 - [ ] Upload the signed Store `-setup.exe` (the offline WebView2 build) to a
@@ -383,7 +391,7 @@ and listing checklist. For each release:
 
 | Command | What it covers |
 |---|---|
-| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, the release script |
+| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, and the release and Store config scripts |
 | `pnpm lint:rust` | `cargo fmt --check` and `cargo clippy --workspace --all-targets` |
 | `pnpm build` | `vue-tsc --noEmit` and the production build |
 | `pnpm test:layout` | the page grid in a real browser |

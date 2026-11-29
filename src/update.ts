@@ -6,6 +6,10 @@
 // to look. The desktop build is the one that updates itself; the preview is a
 // picture of the interface.
 //
+// The channel decides whether a check happens at all. Direct and Microsoft Store
+// EXE/MSI builds read the GitHub feed; the Mac App Store build is managed by the
+// App Store and makes no request. The channel is baked in at build time.
+//
 // The state is a small state machine rather than a bag of booleans, because the
 // order matters: a download may only start from "available", and a restart may
 // only follow "ready". One `phase` says which of those the reader is looking at.
@@ -13,6 +17,7 @@
 import { reactive } from "vue";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { updatesAreManaged } from "./channel";
 import { hostOs, isDesktop } from "./platform";
 
 export type UpdatePhase =
@@ -21,6 +26,7 @@ export type UpdatePhase =
   | "available"
   | "downloading"
   | "ready"
+  | "managed"
   | "error"
   | "unsupported";
 
@@ -40,8 +46,14 @@ export interface UpdateState {
   checkedAt: number | null;
 }
 
+const initialPhase: UpdatePhase = !isDesktop()
+  ? "unsupported"
+  : updatesAreManaged()
+    ? "managed"
+    : "idle";
+
 export const updateState = reactive<UpdateState>({
-  phase: "idle",
+  phase: initialPhase,
   version: null,
   notes: null,
   downloaded: 0,
@@ -77,6 +89,10 @@ export async function checkForUpdates(): Promise<void> {
     updateState.phase = "unsupported";
     return;
   }
+  if (updatesAreManaged()) {
+    updateState.phase = "managed";
+    return;
+  }
   if (isBusy()) return;
   updateState.phase = "checking";
   updateState.error = null;
@@ -102,7 +118,7 @@ export async function checkForUpdates(): Promise<void> {
  * total leaves the percentage unknown rather than inventing one.
  */
 export async function installUpdate(): Promise<void> {
-  if (!pending || isBusy()) return;
+  if (updatesAreManaged() || !pending || isBusy()) return;
   const update = pending;
   updateState.phase = "downloading";
   updateState.downloaded = 0;

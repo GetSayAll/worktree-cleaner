@@ -39,6 +39,7 @@ function pretendBrowser() {
 
 describe("the update path", () => {
   beforeEach(() => {
+    vi.unstubAllEnvs();
     check.mockReset();
     relaunch.mockReset();
     pretendBrowser();
@@ -49,6 +50,27 @@ describe("the update path", () => {
     await checkForUpdates();
     expect(updateState.phase).toBe("unsupported");
     expect(check).not.toHaveBeenCalled();
+  });
+
+  it("does not contact the feed in a Mac App Store build", async () => {
+    pretendDesktop();
+    vi.stubEnv("VITE_APP_CHANNEL", "mas");
+    const { checkForUpdates, updateState } = await loadUpdateModule();
+    expect(updateState.phase).toBe("managed");
+    await checkForUpdates();
+    expect(updateState.phase).toBe("managed");
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("still checks GitHub in the Microsoft Store EXE build", async () => {
+    pretendDesktop();
+    vi.stubEnv("VITE_APP_CHANNEL", "microsoft-store");
+    check.mockResolvedValue(fakeUpdate("0.5.0"));
+    const { checkForUpdates, updateState } = await loadUpdateModule();
+    await checkForUpdates();
+    expect(check).toHaveBeenCalled();
+    expect(updateState.phase).toBe("available");
+    expect(updateState.version).toBe("0.5.0");
   });
 
   it("reports a newer version when the feed has one", async () => {

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 Worktree Cleaner is a local desktop tool for inspecting and cleaning Git
 worktrees and build artifacts. This policy covers the macOS and Windows builds
@@ -28,15 +28,16 @@ else.
 ## Network access
 
 The build distributed from GitHub and the build distributed through the
-Microsoft Store check the project's GitHub Releases feed once at launch to see
-whether a newer version exists. That HTTPS request goes to GitHub, which
+Microsoft Store check the project's GitHub Releases feed automatically once at
+launch, and again when the reader chooses **Check for updates** in Settings, to
+see whether a newer version exists. That HTTPS request goes to GitHub, which
 receives the request metadata any web request carries, including the IP address.
 The request contains no account, identifier, or usage data. The app uploads
 nothing.
 
-The Mac App Store build does not check for updates and does not contact the
-release feed. Apple delivers updates through the App Store under Apple's own
-terms and privacy policy.
+The Mac App Store build made with the `mas` channel does not check for updates
+and does not contact the release feed. Apple delivers updates through the App
+Store under Apple's own terms and privacy policy.
 
 ## Third parties
 

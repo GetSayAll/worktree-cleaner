@@ -33,6 +33,10 @@ Build on Windows with:
 pnpm tauri:build:store
 ```
 
+The script sets `VITE_APP_CHANNEL=microsoft-store` for the whole Tauri build.
+That channel still checks the GitHub release feed, because Microsoft Store does
+not update EXE/MSI apps. It is not a store-managed update build.
+
 The command uses `src-tauri/tauri.windows.store.conf.json`, which differs from
 the direct-download build in three ways:
 
@@ -158,8 +162,9 @@ directories. Keep the 2,000-character note practical:
 - Artifact directories are moved to the Recycle Bin after confirmation.
 - A worktree removal is permanent and uses Git's worktree API; the confirmation
   says so.
-- The app checks the GitHub Releases feed once at launch. A failed check leaves
-  the app working. There is no telemetry.
+- The app checks the GitHub Releases feed automatically at launch and when the
+  reader asks it to check in Settings. A failed check leaves the app working.
+  There is no telemetry.
 - The installer includes the WebView2 offline runtime, so it works without a
   network connection.
 - The app changes no Windows settings, installs no secondary application, and
@@ -195,7 +200,7 @@ under policy 10.2.9.
 For every release:
 
 1. Bump the version in the manifests.
-2. Build and sign the normal Store installer and the updater installer.
+2. Build and sign the normal Store installer and the direct updater installer.
 3. Publish the draft GitHub release with both Windows files.
 4. Upload the normal installer to a new immutable Store URL.
 5. Submit the new URL in Partner Center.

@@ -1,5 +1,6 @@
 import { createApp } from "vue";
 import App from "./App.vue";
+import { updatesAreManaged } from "./channel";
 import { hostOs, isDesktop, systemAccent } from "./platform";
 import { checkForUpdates } from "./update";
 import "./styles.css";
@@ -41,7 +42,7 @@ void systemAccent().then((accent) => {
  * A failure is quiet. A build that cannot reach the release feed is a build that
  * still works, and a banner about it on every launch would be noise.
  */
-if (desktop) {
+if (desktop && !updatesAreManaged()) {
   window.setTimeout(() => {
     void checkForUpdates();
   }, 3000);
