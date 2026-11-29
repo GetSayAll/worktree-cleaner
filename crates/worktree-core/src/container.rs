@@ -655,8 +655,8 @@ mod tests {
         let snapshot = super::scan_containers();
         assert!(snapshot.available);
         assert_eq!(snapshot.schema_version, super::CONTAINER_SCHEMA_VERSION);
-        assert!(!snapshot.rows.is_empty());
-        assert!(!snapshot.containers.is_empty());
+        assert_ne!(snapshot.rows, Vec::new());
+        assert_ne!(snapshot.containers, Vec::new());
     }
 
     #[test]
@@ -666,8 +666,8 @@ mod tests {
             Err("docker: command not found".to_string()),
         ));
         assert!(!snapshot.available);
-        assert!(snapshot.rows.is_empty());
-        assert!(snapshot.containers.is_empty());
+        assert_eq!(snapshot.rows, Vec::new());
+        assert_eq!(snapshot.containers, Vec::new());
         assert_eq!(snapshot.warnings.len(), 2);
     }
 }
