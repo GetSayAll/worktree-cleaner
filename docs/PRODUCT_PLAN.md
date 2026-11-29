@@ -722,8 +722,8 @@ a development environment:
 
 Microsoft Store does not update EXE/MSI apps, so the Store build keeps this
 update path and D25. The Store package is built with the offline WebView2
-installer so that it is a standalone installer; the smaller updater package is
-built separately and is what `latest.json` points to. A future MSIX distribution
+installer so that it is a standalone installer; the updater package is built
+separately and is what `latest.json` points to. A future MSIX distribution
 would move updates to the Store and would replace D25, not amend it.
 
 The build-time channel is `direct`, `mas` or `microsoft-store`. Direct and

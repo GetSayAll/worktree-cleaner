@@ -59,8 +59,9 @@ The output is:
 target/x86_64-pc-windows-msvc/release/bundle/nsis/Worktree-Cleaner_<version>_x86_64-setup.exe
 ```
 
-This is the normal installer. Do not submit the file from `bundle/nsis-updater`;
-Tauri builds that copy for the updater with the WebView2 bootstrapper.
+This is the normal installer. If Tauri emits a separate `bundle/nsis-updater`
+copy, do not submit that file; the normal `bundle/nsis` installer is the Store
+package. In the current Tauri output it is also the source of the updater asset.
 
 ## 3. Sign it
 

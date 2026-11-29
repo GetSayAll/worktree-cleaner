@@ -27,8 +27,9 @@ manifest publishes the same file under both keys.
 The Windows `-setup.exe` in the GitHub release is the normal bootstrapper
 installer. The Store package is a second normal build with the offline WebView2
 installer, described in `docs/MICROSOFT_STORE.md`; it is not the GitHub asset.
-The `-updater-setup.exe` is the smaller package the updater downloads; its `.sig`
-is the one `latest.json` publishes.
+The `-updater-setup.exe` is the updater asset the app downloads; its `.sig` is
+the one `latest.json` publishes. When Tauri emits only the normal NSIS installer,
+the release script publishes the same signed bytes under both names.
 
 ---
 

@@ -54,13 +54,13 @@ export function listFiles(dir) {
 /**
  * What a file is, from its name and its place in the bundle directory.
  *
- * `updater` is the archive the updater downloads; `installer` is what a person
- * downloads. Tauri builds the NSIS updater in `nsis-updater/` and forces that
- * copy to use the WebView2 bootstrapper, so the two `-setup.exe` files must not
- * be treated as one artifact. The macOS updater archive is a universal binary,
- * so it is published under both Apple-silicon and Intel keys — the running
- * process asks for the key of its own architecture, and one universal file
- * answers both.
+ * `updater` is the artifact the updater downloads; `installer` is what a person
+ * downloads. Tauri may emit a separate NSIS updater copy in `nsis-updater/`; when
+ * it does, that copy is the updater artifact. When it does not, the normal NSIS
+ * installer is also the signed updater artifact, so `collectArtifacts` keeps both
+ * names. The macOS updater archive is a universal binary, so it is published
+ * under both Apple-silicon and Intel keys — the running process asks for the key
+ * of its own architecture, and one universal file answers both.
  */
 export function classify(fileName, relativePath = "") {
   if (fileName.endsWith(".app.tar.gz")) return { suffix: ".app.tar.gz", updater: true };
@@ -107,11 +107,15 @@ export function platformKeys(platform, arch) {
 export function collectArtifacts({ bundleDir, outDir, version, platform, arch }) {
   const files = listFiles(bundleDir);
   const copied = [];
-  for (const file of files) {
+  const hasSeparateUpdater = files.some((file) => {
     const name = basename(file);
-    if (name.endsWith(".sig")) continue; // copied with its artifact below
-    const kind = classify(name, relative(bundleDir, file));
-    if (!kind) continue;
+    return (
+      name.endsWith("-setup.exe") &&
+      relative(bundleDir, file).split(/[\\/]/).includes("nsis-updater")
+    );
+  });
+
+  const copyOne = (file, kind) => {
     const target = join(outDir, artifactName(version, platform, arch, kind));
     mkdirSync(outDir, { recursive: true });
     cpSync(file, target);
@@ -121,6 +125,20 @@ export function collectArtifacts({ bundleDir, outDir, version, platform, arch })
       const signatureTarget = `${target}.sig`;
       cpSync(signature, signatureTarget);
       copied.push(signatureTarget);
+    }
+  };
+
+  for (const file of files) {
+    const name = basename(file);
+    if (name.endsWith(".sig")) continue; // copied with its artifact below
+    const kind = classify(name, relative(bundleDir, file));
+    if (!kind) continue;
+    copyOne(file, kind);
+    // Tauri's current NSIS output has no separate updater copy: the normal
+    // `-setup.exe` is also the signed updater artifact. Publish it under both
+    // names so `latest.json` always has a Windows URL.
+    if (kind.suffix === "-setup.exe" && !kind.updater && !hasSeparateUpdater) {
+      copyOne(file, { ...kind, updater: true });
     }
   }
   return copied;
