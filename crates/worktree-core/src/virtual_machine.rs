@@ -529,7 +529,7 @@ mod tests {
 
         let snapshot = scan_virtual_machines(root.path(), &options()).expect("scan");
         #[cfg(unix)]
-        assert!(snapshot.records.is_empty());
+        assert_eq!(snapshot.records, Vec::new());
         #[cfg(not(unix))]
         assert_eq!(snapshot.records.len(), 1);
     }

@@ -1041,7 +1041,7 @@ mod tests {
         assert_eq!(device.safety.status, crate::reason::SafetyStatus::Unsafe);
         let plan =
             SimulatorSurface::<NoRunner>::plan_from_snapshot(&snapshot, &["NEW".to_string()]);
-        assert!(plan.deletions.is_empty());
+        assert_eq!(plan.deletions, Vec::new());
         assert_eq!(plan.blockers.len(), 1);
     }
 
@@ -1094,7 +1094,7 @@ mod tests {
         let snapshot = parse_inventory(RUNTIMES, DEVICES, &options()).expect("parse");
         let plan =
             SimulatorSurface::<NoRunner>::plan_from_snapshot(&snapshot, &["BOOTED".to_string()]);
-        assert!(plan.deletions.is_empty());
+        assert_eq!(plan.deletions, Vec::new());
         assert_eq!(plan.blockers.len(), 1);
         assert!(plan.permanent);
     }
@@ -1125,12 +1125,14 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[derive(Default)]
     struct DeletingRunner {
         deleted: RefCell<bool>,
         calls: RefCell<Vec<Vec<String>>>,
     }
 
+    #[cfg(target_os = "macos")]
     impl super::SimctlRunner for DeletingRunner {
         fn run(&self, args: &[&str]) -> Result<String, String> {
             self.calls
@@ -1154,6 +1156,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_plan_that_claims_unsafe_is_refused_by_the_executor() {
         let snapshot = parse_inventory(RUNTIMES, r#"{"devices":{}}"#, &options()).expect("parse");
@@ -1179,6 +1182,7 @@ mod tests {
             .any(|args| args.get(1) == Some(&"delete".to_string())));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn deleting_a_runtime_uses_simctl_and_records_an_ok_result() {
         let snapshot = parse_inventory(RUNTIMES, r#"{"devices":{}}"#, &options()).expect("parse");
@@ -1211,11 +1215,13 @@ mod tests {
         }));
     }
 
+    #[cfg(target_os = "macos")]
     #[derive(Default)]
     struct LyingRunner {
         calls: RefCell<Vec<Vec<String>>>,
     }
 
+    #[cfg(target_os = "macos")]
     impl super::SimctlRunner for LyingRunner {
         fn run(&self, args: &[&str]) -> Result<String, String> {
             self.calls
@@ -1231,6 +1237,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_zero_exit_that_leaves_the_item_present_is_not_reported_as_deleted() {
         let snapshot = parse_inventory(RUNTIMES, r#"{"devices":{}}"#, &options()).expect("parse");
@@ -1284,7 +1291,7 @@ mod tests {
         let snapshot = parse_inventory(RUNTIMES, r#"{"devices":{}}"#, &options()).expect("parse");
         let plan =
             SimulatorSurface::<NoRunner>::plan_from_snapshot(&snapshot, &["missing".to_string()]);
-        assert!(plan.deletions.is_empty());
+        assert_eq!(plan.deletions, Vec::new());
         assert_eq!(plan.deletions.len(), 0);
     }
 }

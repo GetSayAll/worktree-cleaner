@@ -764,7 +764,7 @@ mod tests {
             std::fs::create_dir_all(root.path().join(name)).expect("protected");
         }
         let snapshot = scan_tool_data(root.path(), &options()).expect("scan");
-        assert!(snapshot.records.is_empty());
+        assert_eq!(snapshot.records, Vec::new());
         assert_eq!(snapshot.excluded, 5);
     }
 
