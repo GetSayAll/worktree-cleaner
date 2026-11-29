@@ -1,6 +1,7 @@
 import { createApp } from "vue";
 import App from "./App.vue";
-import { hostOs, isDesktop, systemAccent } from "./platform";
+import { homeDir, hostOs, isDesktop, systemAccent } from "./platform";
+import { setHomeDirectory } from "./format";
 import { checkForUpdates } from "./update";
 import "./styles.css";
 
@@ -11,6 +12,11 @@ import "./styles.css";
 // only set when there is a desktop shell.
 const desktop = isDesktop();
 if (desktop) document.documentElement.dataset.host = hostOs();
+
+// The whitelist editor accepts `~`; the core expands it. Give the UI the same
+// meaning once the desktop shell answers, so a blocked VM is visible as blocked
+// instead of being discovered only by the executor.
+void homeDir().then(setHomeDirectory);
 
 createApp(App).mount("#app");
 

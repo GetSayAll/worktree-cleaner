@@ -974,6 +974,14 @@ h1, h2 { text-wrap: balance; }
 /* A path is one unbreakable run of characters, so it needs somewhere to break when
    the column is narrow. Without this it is clipped at the cell edge instead. */
 .table .cell-directory > div, .table .cell-target { overflow-wrap: anywhere; }
+/* Container rows carry two Docker-formatted values ("8.34GB (82%)") rather than
+   one measured byte count. The generic 10.4% bytes column is too narrow for that
+   text, so this table gives the two human-readable columns more room and takes it
+   from the kind and count columns. */
+.table--containers .cell-target { width: 24%; }
+.table--containers .cell-detail { width: 20%; }
+.table--containers .cell-bytes { width: 12%; }
+.table--containers .cell-metric { width: 16%; text-align: right; white-space: nowrap; }
 
 /* ---------- main workspace ----------
    The repository itself, not a deletion candidate. It sits above the rules on

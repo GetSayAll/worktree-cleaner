@@ -38,6 +38,18 @@ export type ReasonCode =
   | "af.git_ignored"
   | "af.rebuildable"
   | "af.unknown_cache"
+  | "sim.rebuildable"
+  | "sim.unavailable"
+  | "sim.internal"
+  | "sim.in_use"
+  | "sim.devices_present"
+  | "sim.device_data"
+  | "sim.recent_activity"
+  | "sim.unknown_age"
+  | "sim.whitelisted"
+  | "sim.cannot_verify"
+  | "dk.stopped"
+  | "dk.running"
   | "cl.eligible"
   | "cl.not_ready"
   | "cl.stash"
@@ -82,7 +94,7 @@ export interface WorktreeRecord {
   stash_count: number;
   last_updated_at: string | null;
   agent: string | null;
-  /** `null` = unmeasurable (no permission / timeout); must stay distinguishable from 0. */
+  /** Logical file bytes, not physical allocation. `null` = unmeasurable (no permission / timeout); must stay distinguishable from 0. */
   size_bytes: number | null;
   safety: SafetyAssessment;
 }
@@ -93,6 +105,7 @@ export interface ArtifactRecord {
   ecosystem: string;
   project_root: string;
   worktree_path: string | null;
+  /** Logical file bytes, not physical allocation. */
   size_bytes: number | null;
   file_count: number;
   last_updated_at: string | null;
@@ -149,6 +162,192 @@ export interface GeneratedCacheSnapshot {
   warnings: string[];
 }
 
+/** One simulator runtime or device. Mirrors `SimulatorRecord` in the Rust core. */
+export interface SimulatorRecord {
+  kind: "runtime" | "device";
+  identifier: string;
+  name: string;
+  platform: string;
+  version: string;
+  state: string;
+  path: string;
+  size_bytes: number | null;
+  last_used_at: string | null;
+  associated_devices: number;
+  is_booted: boolean;
+  is_available: boolean;
+  safety: SafetyAssessment;
+}
+
+/** The read-only simulator inventory. Mirrors `SimulatorSnapshot`. */
+export interface SimulatorSnapshot {
+  schema_version: number;
+  surface: "simulators";
+  supported: boolean;
+  scanned_at: string;
+  records: SimulatorRecord[];
+  warnings: string[];
+}
+
+/** One native simulator deletion. Mirrors `SimulatorDeletion`. */
+export interface SimulatorDeletion {
+  kind: "runtime" | "device";
+  identifier: string;
+  name: string;
+  platform: string;
+  version: string;
+  state: string;
+  path: string;
+  size_bytes: number | null;
+  last_used_at: string | null;
+  associated_devices: number;
+  safety_status: SafetyStatus;
+}
+
+/** A simulator plan is separate from `CleanupPlan`. Mirrors `SimulatorPlan`. */
+export interface SimulatorPlan {
+  deletions: SimulatorDeletion[];
+  total_bytes: number;
+  total_bytes_unknown: number;
+  blockers: string[];
+  ack_reasons: string[];
+  permanent: boolean;
+}
+
+/** One child directory of a user-selected tool data root. Mirrors `ToolDataRecord`. */
+export interface ToolDataRecord {
+  path: string;
+  name: string;
+  kind: "cache" | "unknown";
+  size_bytes: number | null;
+  file_count: number;
+  last_updated_at: string | null;
+  cache_tag: boolean;
+  safety: SafetyAssessment;
+}
+
+/** One immediate child of a user-selected VM directory. Mirrors `VirtualMachineRecord`. */
+export interface VirtualMachineRecord {
+  path: string;
+  name: string;
+  kind: "bundle" | "disk_image";
+  format: string;
+  size_bytes: number | null;
+  file_count: number;
+  last_updated_at: string | null;
+}
+
+/** One VM item selected for the system Trash. Mirrors `VirtualMachineDeletion`. */
+export interface VirtualMachineDeletion {
+  path: string;
+  name: string;
+  kind: "bundle" | "disk_image";
+  format: string;
+  size_bytes: number | null;
+  file_count: number;
+  last_updated_at: string | null;
+}
+
+/** A VM cleanup plan. Mirrors `VirtualMachinePlan`. */
+export interface VirtualMachinePlan {
+  deletions: VirtualMachineDeletion[];
+  total_bytes: number;
+  total_bytes_unknown: number;
+  blockers: string[];
+  ack_reasons: string[];
+}
+
+/** The virtual-machine inventory. Mirrors `VirtualMachineSnapshot`. */
+export interface VirtualMachineSnapshot {
+  schema_version: number;
+  surface: "virtual-machines";
+  root: string;
+  scanned_at: string;
+  records: VirtualMachineRecord[];
+  warnings: string[];
+}
+
+/** One tagged tool-data cache selected for the system Trash. Mirrors `ToolDataDeletion`. */
+export interface ToolDataDeletion {
+  path: string;
+  name: string;
+  size_bytes: number | null;
+  file_count: number;
+  last_updated_at: string | null;
+  cache_tag: boolean;
+  safety_status: SafetyStatus;
+}
+
+/** A tool-data cleanup plan. Mirrors `ToolDataPlan`. */
+export interface ToolDataPlan {
+  deletions: ToolDataDeletion[];
+  total_bytes: number;
+  total_bytes_unknown: number;
+  blockers: string[];
+  ack_reasons: string[];
+}
+
+/** One individual Docker container. Mirrors `ContainerRecord`. */
+export interface ContainerRecord {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+  created_at: string;
+  safety: SafetyAssessment;
+}
+
+/** One stopped container selected for native removal. Mirrors `ContainerDeletion`. */
+export interface ContainerDeletion {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+  created_at: string;
+  safety_status: SafetyStatus;
+}
+
+/** A Docker container cleanup plan. Mirrors `ContainerPlan`. */
+export interface ContainerPlan {
+  deletions: ContainerDeletion[];
+  blockers: string[];
+  ack_reasons: string[];
+  permanent: boolean;
+}
+
+/** One row from Docker's aggregate size report. Mirrors `ContainerRow`. */
+export interface ContainerRow {
+  kind: string;
+  active: number | null;
+  total_count: number;
+  size: string;
+  reclaimable: string;
+}
+
+/** The Docker inventory and container list. Mirrors `ContainerSnapshot`. */
+export interface ContainerSnapshot {
+  schema_version: number;
+  surface: "containers";
+  available: boolean;
+  scanned_at: string;
+  rows: ContainerRow[];
+  containers: ContainerRecord[];
+  warnings: string[];
+}
+
+/** The tool-data inventory and tagged-cache cleanup. Mirrors `ToolDataSnapshot`. */
+export interface ToolDataSnapshot {
+  schema_version: number;
+  surface: "tool-data";
+  root: string;
+  scanned_at: string;
+  records: ToolDataRecord[];
+  warnings: string[];
+  excluded: number;
+}
+
 /**
  * The workspace contract is separate from the project snapshot, so it can grow
  * on its own. The Rust core owns the format.
@@ -156,6 +355,10 @@ export interface GeneratedCacheSnapshot {
 export const WORKSPACE_SCHEMA_VERSION = 1;
 export const CACHE_SCHEMA_VERSION = 1;
 export const GENERATED_CACHE_SCHEMA_VERSION = 1;
+export const SIMULATOR_SCHEMA_VERSION = 1;
+export const TOOL_DATA_SCHEMA_VERSION = 1;
+export const CONTAINER_SCHEMA_VERSION = 2;
+export const VIRTUAL_MACHINE_SCHEMA_VERSION = 1;
 
 /**
  * Clone-level retirement readiness.
@@ -330,7 +533,26 @@ export type DetailCode =
   | "bundled.with_worktree"
   | "clone.not_ready"
   | "clone.retired"
-  | "clone.retire_failed";
+  | "clone.retire_failed"
+  | "simulator.not_ready"
+  | "simulator.vanished"
+  | "simulator.deleted"
+  | "simulator.delete_failed"
+  | "simulator.still_present"
+  | "docker.not_in_scan"
+  | "docker.no_longer_stopped"
+  | "docker.removed"
+  | "docker.remove_failed"
+  | "docker.still_present"
+  | "tool_data.not_in_scan"
+  | "tool_data.changed"
+  | "tool_data.no_longer_safe"
+  | "tool_data.trashed"
+  | "tool_data.trash_failed"
+  | "virtual_machine.not_in_scan"
+  | "virtual_machine.changed"
+  | "virtual_machine.trashed"
+  | "virtual_machine.trash_failed";
 
 /** One argument to a `DetailCode`.
  *
@@ -377,7 +599,13 @@ export type ActivityAction =
 
 export interface HistoryEntry {
   at: string;
-  action: "worktree-remove" | "trash-move" | "prune" | "clone-retire";
+  action:
+    | "worktree-remove"
+    | "trash-move"
+    | "prune"
+    | "clone-retire"
+    | "simulator-delete"
+    | "docker-remove";
   target: string;
   /** The verdict this deletion was based on; `null` when the record has none. */
   reason_code: ReasonCode | null;
@@ -393,7 +621,13 @@ export interface HistoryEntry {
 }
 
 export interface ResultEntry {
-  action: "worktree-remove" | "trash-move" | "prune" | "clone-retire";
+  action:
+    | "worktree-remove"
+    | "trash-move"
+    | "prune"
+    | "clone-retire"
+    | "simulator-delete"
+    | "docker-remove";
   target: string;
   result: "ok" | "skipped" | "failed";
   detail_code: DetailCode | null;

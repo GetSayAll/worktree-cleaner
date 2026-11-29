@@ -3,6 +3,54 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The product now describes the whole development disk, not only Git
+  worktrees.** The name and promotion stay Worktree Cleaner, and worktrees remain
+  the deepest surface. The plan defines separate, opt-in surfaces for the other
+  generated data that coding agents and development tools leave behind. No new
+  deletion path ships until that surface has its own evidence, re-check, executor,
+  and tests; session histories, credentials, and evidence stores are never cache
+  records.
+- **The plan records the surface priorities from a real cleanup.** A 926 GB macOS
+  cleanup showed that a 209 GB logical Chrome clone released about 2 GB, that old
+  simulator runtimes were a large real win, and that agent data mixes caches with
+  session evidence. The plan now orders work as surface framework, measurement
+  truth, simulator runtimes/devices, agent tool data with tagged-cache cleanup,
+  more package caches, then container and VM data with narrowly scoped cleanup.
+- **A shared cleanup-surface boundary now exists.** Every surface keeps its own
+  records, evidence rule, plan, re-check, and executor; a plan cannot cross
+  surfaces. A new surface can start read-only when its deletion evidence is not
+  yet proven.
+- **macOS simulators are a cleanup surface.** The Simulators page reads
+  `simctl list --json`, separates runtimes from devices, and marks a booted,
+  recently used, or unknown-age item Unsafe. Only explicitly selected items are
+  deleted, only through `simctl`, and the page says the action is permanent.
+- **Tool data can clean only proven caches.** A reader chooses a tool directory;
+  the page lists its immediate children and can move a Safe child with a valid
+  `CACHEDIR.TAG` signature to the system Trash. Session, transcript, memory,
+  credential, and evidence directories are omitted; unknown children stay read-only.
+- **More package-manager caches are known.** The system-cache table now includes
+  pip and the default Go module cache on macOS and Windows, in addition to the
+  existing npm, pnpm, Cargo, SwiftPM, Playwright, Homebrew, and uv roots. Xcode
+  `SourcePackages` remains inside the existing DerivedData root instead of
+  becoming a second entry for the same bytes.
+- **Logical size is now stated as logical.** Result and plan copy no longer calls
+  the sum of file lengths "freed space"; the result page explains that APFS
+  clones, hard links, compression, and deduplication can release less.
+- **Docker shows its report and can remove selected stopped containers.**
+  `docker system df` remains read-only, and `docker ps -a` lists individual
+  containers. Only explicitly selected stopped containers can be removed with
+  `docker rm`; the action is permanent and confirmed. Images, volumes, build cache,
+  and broad `docker system prune` remain candidates.
+- **Virtual machines can move explicitly selected items to the Trash.** A reader
+  chooses a folder, selects an item, confirms the machine is shut down, and the
+  item moves to the system Trash after a fresh metadata check. A recognised
+  extension alone is never a deletion decision; a native in-use check remains
+  open.
+
 ## [0.4.0] — 2026-11-28
 
 ### Changed

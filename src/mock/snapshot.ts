@@ -9,7 +9,11 @@ import type {
   HygieneRule,
   HygieneRuleStatus,
   CacheSnapshot,
+  ContainerSnapshot,
   GeneratedCacheSnapshot,
+  SimulatorSnapshot,
+  ToolDataSnapshot,
+  VirtualMachineSnapshot,
   ProjectSnapshot,
   WorkspaceSnapshot,
   Reason,
@@ -18,7 +22,11 @@ import type {
 import {
   assess,
   CACHE_SCHEMA_VERSION,
+  CONTAINER_SCHEMA_VERSION,
   GENERATED_CACHE_SCHEMA_VERSION,
+  SIMULATOR_SCHEMA_VERSION,
+  TOOL_DATA_SCHEMA_VERSION,
+  VIRTUAL_MACHINE_SCHEMA_VERSION,
   SNAPSHOT_SCHEMA_VERSION
 } from "../types";
 
@@ -915,6 +923,235 @@ export const mockHistory: HistoryEntry[] = [
       detail: null
   }
 ];
+
+/**
+ * Sample simulator inventory for the browser preview. The first runtime is
+ * rebuildable; the second has a booted device and is Unsafe; the device itself
+ * is Review because its data can hold local state.
+ */
+export const mockSimulatorSnapshot: SimulatorSnapshot = {
+  schema_version: SIMULATOR_SCHEMA_VERSION,
+  surface: "simulators",
+  supported: true,
+  scanned_at: new Date().toISOString(),
+  records: [
+    {
+      kind: "runtime",
+      identifier: "com.apple.CoreSimulator.SimRuntime.iOS-18-4",
+      name: "iOS 18.4",
+      platform: "iOS",
+      version: "18.4",
+      state: "available",
+      path: "/Library/Developer/CoreSimulator/Volumes/iOS_22E238/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.4.simruntime",
+      size_bytes: 4_800_000_000,
+      last_used_at: daysAgo(45),
+      associated_devices: 0,
+      is_booted: false,
+      is_available: true,
+      safety: assess([
+        {
+          code: "sim.rebuildable",
+          severity: "Safe",
+          text: "regenerable simulator runtime",
+          evidence: "no device references it; Apple can download the runtime again"
+        }
+      ])
+    },
+    {
+      kind: "runtime",
+      identifier: "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      name: "iOS 27.0",
+      platform: "iOS",
+      version: "27.0",
+      state: "available",
+      path: "/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime",
+      size_bytes: 6_200_000_000,
+      last_used_at: daysAgo(1),
+      associated_devices: 1,
+      is_booted: true,
+      is_available: true,
+      safety: assess([
+        {
+          code: "sim.in_use",
+          severity: "Unsafe",
+          text: "a device using this runtime is booted",
+          evidence: "1 booted device references this runtime"
+        }
+      ])
+    },
+    {
+      kind: "device",
+      identifier: "6B62319C-2099-4A10-A1FF-51E7A70884B3",
+      name: "iPhone 18 Pro",
+      platform: "iOS",
+      version: "iOS 27.0",
+      state: "booted",
+      path: "/Users/andy/Library/Developer/CoreSimulator/Devices/6B62319C-2099-4A10-A1FF-51E7A70884B3/data",
+      size_bytes: 5_400_000_000,
+      last_used_at: daysAgo(0),
+      associated_devices: 0,
+      is_booted: true,
+      is_available: true,
+      safety: assess([
+        {
+          code: "sim.in_use",
+          severity: "Unsafe",
+          text: "the simulator device is booted",
+          evidence: "xcrun reports state=Booted"
+        },
+        {
+          code: "sim.device_data",
+          severity: "Review",
+          text: "the device may hold local app state",
+          evidence: "simctl data can contain app data that is not in a repository"
+        }
+      ])
+    }
+  ],
+  warnings: []
+};
+
+/** Sample read-only tool-data inventory for the browser preview. */
+export const mockToolDataSnapshot: ToolDataSnapshot = {
+  schema_version: TOOL_DATA_SCHEMA_VERSION,
+  surface: "tool-data",
+  root: "/Users/andy/.codex",
+  scanned_at: new Date().toISOString(),
+  records: [
+    {
+      path: "/Users/andy/.codex/cache",
+      name: "cache",
+      kind: "cache",
+      size_bytes: 1_300_000_000,
+      file_count: 4200,
+      last_updated_at: daysAgo(40),
+      cache_tag: true,
+      safety: assess([
+        {
+          code: "af.rebuildable",
+          severity: "Safe",
+          text: "tagged cache directory",
+          evidence: "CACHEDIR.TAG carries the standard signature; the owning tool declared this tree disposable"
+        }
+      ])
+    },
+    {
+      path: "/Users/andy/.codex/state",
+      name: "state",
+      kind: "unknown",
+      size_bytes: 840_000_000,
+      file_count: 180,
+      last_updated_at: daysAgo(2),
+      cache_tag: false,
+      safety: assess([
+        {
+          code: "af.unknown_cache",
+          severity: "Review",
+          text: "not a proven cache",
+          evidence: "CACHEDIR.TAG is absent; this remains a read-only inventory row"
+        }
+      ])
+    }
+  ],
+  warnings: [],
+  excluded: 2
+};
+
+/** Sample read-only virtual-machine inventory for the browser preview. */
+export const mockVirtualMachineSnapshot: VirtualMachineSnapshot = {
+  schema_version: VIRTUAL_MACHINE_SCHEMA_VERSION,
+  surface: "virtual-machines",
+  root: "/Users/andy/VMs",
+  scanned_at: new Date().toISOString(),
+  records: [
+    {
+      path: "/Users/andy/VMs/Windows 11.pvm",
+      name: "Windows 11.pvm",
+      kind: "bundle",
+      format: "pvm",
+      size_bytes: 42_000_000_000,
+      file_count: 180,
+      last_updated_at: daysAgo(34)
+    },
+    {
+      path: "/Users/andy/VMs/Ubuntu 24.04.utm",
+      name: "Ubuntu 24.04.utm",
+      kind: "bundle",
+      format: "utm",
+      size_bytes: 18_400_000_000,
+      file_count: 42,
+      last_updated_at: daysAgo(12)
+    },
+    {
+      path: "/Users/andy/VMs/debian-12.qcow2",
+      name: "debian-12.qcow2",
+      kind: "disk_image",
+      format: "qcow2",
+      size_bytes: 8_200_000_000,
+      file_count: 1,
+      last_updated_at: daysAgo(64)
+    },
+    {
+      path: "/Users/andy/VMs/fedora.iso",
+      name: "fedora.iso",
+      kind: "disk_image",
+      format: "iso",
+      size_bytes: 2_100_000_000,
+      file_count: 1,
+      last_updated_at: daysAgo(120)
+    }
+  ],
+  warnings: []
+};
+
+/** Sample Docker size report for the browser preview; read-only. */
+export const mockContainerSnapshot: ContainerSnapshot = {
+  schema_version: CONTAINER_SCHEMA_VERSION,
+  surface: "containers",
+  available: true,
+  scanned_at: new Date().toISOString(),
+  rows: [
+    { kind: "Images", active: 7, total_count: 27, size: "10.05GB", reclaimable: "8.34GB (82%)" },
+    { kind: "Containers", active: 0, total_count: 10, size: "4.397MB", reclaimable: "4.397MB (100%)" },
+    { kind: "Local Volumes", active: 4, total_count: 7, size: "868MB", reclaimable: "152.9MB (17%)" },
+    { kind: "Build Cache", active: 0, total_count: 476, size: "1.984GB", reclaimable: "1.984GB" }
+  ],
+  containers: [
+    {
+      id: "6f2f1d1a6a0e",
+      name: "local-api",
+      image: "worktree-cleaner-api:dev",
+      state: "exited",
+      status: "Exited (0) 2 days ago",
+      created_at: "2026-11-20 10:00:00 +0800 CST",
+      safety: assess([
+        {
+          code: "dk.stopped",
+          severity: "Review",
+          text: "the stopped container may hold local data",
+          evidence: "Docker reports state=exited; its writable layer is not an image"
+        }
+      ])
+    },
+    {
+      id: "b7e7f6d4c2a1",
+      name: "local-db",
+      image: "postgres:17",
+      state: "running",
+      status: "Up 4 hours",
+      created_at: "2026-11-29 09:00:00 +0800 CST",
+      safety: assess([
+        {
+          code: "dk.running",
+          severity: "Unsafe",
+          text: "the container is in use",
+          evidence: "Docker reports state=running"
+        }
+      ])
+    }
+  ],
+  warnings: []
+};
 
 export const scanTrace = [
   // The real scanner parses the NUL-separated form: a line-based parse would

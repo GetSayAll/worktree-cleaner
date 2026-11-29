@@ -185,6 +185,7 @@ fn default_sources() -> Vec<CacheSource> {
             "ms-playwright",
             "org.swift.swiftpm",
             "cargo-xwin",
+            "pip",
         ],
         "cache",
     );
@@ -235,6 +236,11 @@ fn default_sources() -> Vec<CacheSource> {
         "cargo-registry-cache",
     );
     add_known(&mut sources, home.join(".pub-cache"), "pub-cache");
+    add_known(
+        &mut sources,
+        home.join("go").join("pkg").join("mod"),
+        "go-module-cache",
+    );
     sources
 }
 
@@ -247,6 +253,7 @@ fn default_sources() -> Vec<CacheSource> {
     add_known(&mut sources, local.join("npm-cache"), "npm-cache");
     add_known(&mut sources, local.join("pnpm").join("store"), "pnpm-store");
     add_known(&mut sources, local.join("uv").join("cache"), "uv-cache");
+    add_known(&mut sources, local.join("pip").join("Cache"), "pip-cache");
     add_known(&mut sources, local.join("ms-playwright"), "playwright");
     // Cargo keeps its registry cache in the user profile, not in
     // %LOCALAPPDATA%. The path was wrong when this list first shipped; the
@@ -256,6 +263,11 @@ fn default_sources() -> Vec<CacheSource> {
             &mut sources,
             home.join(".cargo").join("registry").join("cache"),
             "cargo-registry-cache",
+        );
+        add_known(
+            &mut sources,
+            home.join("go").join("pkg").join("mod"),
+            "go-module-cache",
         );
     }
     add_known(&mut sources, local.join("Pub").join("Cache"), "pub-cache");
@@ -288,6 +300,12 @@ fn default_sources() -> Vec<CacheSource> {
         &mut sources,
         home.join(".cargo").join("registry").join("cache"),
         "cargo-registry-cache",
+    );
+    add_known(&mut sources, home.join(".cache").join("pip"), "pip-cache");
+    add_known(
+        &mut sources,
+        home.join("go").join("pkg").join("mod"),
+        "go-module-cache",
     );
     sources
 }

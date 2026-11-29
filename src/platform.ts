@@ -29,10 +29,18 @@ import type {
   ExecutionOutcome,
   HistoryEntry,
   CacheSnapshot,
+  ContainerPlan,
+  ContainerSnapshot,
   GeneratedCacheSnapshot,
   ProjectSnapshot,
   ResultEntry,
   ScanOptions,
+  SimulatorPlan,
+  SimulatorSnapshot,
+  ToolDataPlan,
+  ToolDataSnapshot,
+  VirtualMachinePlan,
+  VirtualMachineSnapshot,
   WorkspaceSnapshot
 } from "./types";
 
@@ -130,6 +138,112 @@ export async function scanGeneratedCaches(
       per_dir_timeout_ms: options.per_dir_timeout_ms,
       recent_activity_days: options.recent_activity_days,
       whitelist: options.whitelist
+    }
+  });
+}
+
+/** Runs the read-only macOS simulator inventory. */
+export async function scanSimulators(options: {
+  per_dir_timeout_ms: number;
+  whitelist: string[];
+}): Promise<SimulatorSnapshot> {
+  return invoke<SimulatorSnapshot>("scan_simulators", {
+    request: {
+      per_dir_timeout_ms: options.per_dir_timeout_ms,
+      whitelist: options.whitelist
+    }
+  });
+}
+
+/** Inventories one user-selected VM folder; the executor moves selected items to the Trash. */
+export async function scanVirtualMachines(
+  path: string,
+  options: { per_dir_timeout_ms: number }
+): Promise<VirtualMachineSnapshot> {
+  return invoke<VirtualMachineSnapshot>("scan_virtual_machines", {
+    path,
+    request: { per_dir_timeout_ms: options.per_dir_timeout_ms }
+  });
+}
+
+/** Moves explicitly selected VM items to the system Trash. */
+export async function executeVirtualMachinePlan(
+  plan: VirtualMachinePlan,
+  snapshot: VirtualMachineSnapshot,
+  options: ExecuteKnobs
+): Promise<ExecutionOutcome> {
+  return invoke<ExecutionOutcome>("execute_virtual_machine_plan", {
+    request: {
+      plan,
+      snapshot,
+      per_dir_timeout_ms: options.per_dir_timeout_ms,
+      whitelist: options.whitelist,
+      log_path: options.log_path
+    }
+  });
+}
+
+/** Removes explicitly selected stopped containers with docker rm. */
+export async function executeContainerPlan(
+  plan: ContainerPlan,
+  options: { log_path: string | null }
+): Promise<ExecutionOutcome> {
+  return invoke<ExecutionOutcome>("execute_container_plan", {
+    request: { plan, log_path: options.log_path }
+  });
+}
+
+/** Reads Docker's aggregate report and individual container list. */
+export async function scanContainers(): Promise<ContainerSnapshot> {
+  return invoke<ContainerSnapshot>("scan_containers", {});
+}
+
+/** Inventories one user-selected tool data directory; the executor moves Safe tagged caches to the Trash. */
+export async function scanToolData(
+  path: string,
+  options: { per_dir_timeout_ms: number; recent_activity_days: number; whitelist: string[] }
+): Promise<ToolDataSnapshot> {
+  return invoke<ToolDataSnapshot>("scan_tool_data", {
+    path,
+    request: {
+      per_dir_timeout_ms: options.per_dir_timeout_ms,
+      recent_activity_days: options.recent_activity_days,
+      whitelist: options.whitelist
+    }
+  });
+}
+
+/** Moves explicitly selected tagged tool-data caches to the system Trash. */
+export async function executeToolDataPlan(
+  plan: ToolDataPlan,
+  snapshot: ToolDataSnapshot,
+  options: ExecuteKnobs
+): Promise<ExecutionOutcome> {
+  return invoke<ExecutionOutcome>("execute_tool_data_plan", {
+    request: {
+      plan,
+      snapshot,
+      per_dir_timeout_ms: options.per_dir_timeout_ms,
+      recent_activity_days: options.recent_activity_days,
+      whitelist: options.whitelist,
+      log_path: options.log_path
+    }
+  });
+}
+
+/** Runs a confirmed simctl plan. This is permanent, not a Trash move. */
+export async function executeSimulatorPlan(
+  plan: SimulatorPlan,
+  snapshot: SimulatorSnapshot,
+  options: ExecuteKnobs
+): Promise<ExecutionOutcome> {
+  return invoke<ExecutionOutcome>("execute_simulator_plan", {
+    request: {
+      plan,
+      snapshot,
+      per_dir_timeout_ms: options.per_dir_timeout_ms,
+      whitelist: options.whitelist,
+      log_path: options.log_path
     }
   });
 }

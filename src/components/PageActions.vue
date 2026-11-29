@@ -44,11 +44,15 @@ type NavKey = Exclude<ViewKey, "scanning" | "retire">;
  * Kept as keys rather than captured strings: the language can change while the
  * app is running, so the label has to be read at render time.
  */
-const NAV_LABELS: Record<NavKey, "project" | "workspace" | "caches" | "buildCaches" | "overview" | "worktrees" | "artifacts" | "hygiene" | "plan" | "result" | "history" | "settings"> = {
+const NAV_LABELS: Record<NavKey, "project" | "workspace" | "caches" | "buildCaches" | "simulators" | "toolData" | "containers" | "virtualMachines" | "overview" | "worktrees" | "artifacts" | "hygiene" | "plan" | "result" | "history" | "settings"> = {
   welcome: "project",
   workspace: "workspace",
   caches: "caches",
   buildCaches: "buildCaches",
+  simulators: "simulators",
+  toolData: "toolData",
+  containers: "containers",
+  virtualMachines: "virtualMachines",
   overview: "overview",
   worktrees: "worktrees",
   artifacts: "artifacts",

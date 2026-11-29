@@ -53,11 +53,30 @@ function foldSegments(segments: string[], windows: boolean): string[] {
   return windows ? segments.map((segment) => segment.toLowerCase()) : segments;
 }
 
+// The core expands a leading `~` in a whitelist rule. The browser cannot derive
+// the home directory (and must not guess it), so the desktop shell supplies it
+// once; until then a `~` rule stays literal and is enforced by the core.
+let homeDirectory: string | null = null;
+
+export function setHomeDirectory(home: string | null): void {
+  homeDirectory = home;
+}
+
+function expandRule(rule: string): string {
+  if (!homeDirectory) return rule;
+  if (rule === "~") return homeDirectory;
+  if (rule.startsWith("~/") || rule.startsWith("~\\")) {
+    return `${homeDirectory}${rule.slice(1)}`;
+  }
+  return rule;
+}
+
 /** Whether `path` is `rule` itself or lives inside it, compared component by component. */
 export function pathMatchesRule(path: string, rule: string): boolean {
-  const windows = isWindowsPath(path) || isWindowsPath(rule);
+  const expanded = expandRule(rule);
+  const windows = isWindowsPath(path) || isWindowsPath(expanded);
   const candidate = foldSegments(normalizePathKey(path).split("/"), windows);
-  const target = foldSegments(normalizePathKey(rule).split("/"), windows);
+  const target = foldSegments(normalizePathKey(expanded).split("/"), windows);
   if (target.length === 0 || target.length > candidate.length) return false;
   return target.every((segment, index) => segment === candidate[index]);
 }

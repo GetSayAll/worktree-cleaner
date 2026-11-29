@@ -8,6 +8,7 @@
 pub mod artifact;
 pub mod cache;
 pub mod cleanup;
+pub mod container;
 pub mod git;
 pub mod git2_runner;
 pub mod hygiene;
@@ -16,7 +17,11 @@ pub(crate) mod nested;
 pub mod path;
 pub mod reason;
 pub mod retire;
+pub mod simulator;
+pub mod surface;
 pub mod timefmt;
+pub mod tool_data;
+pub mod virtual_machine;
 pub mod workspace;
 pub mod worktree;
 
@@ -199,6 +204,8 @@ pub enum HistoryAction {
     TrashMove,
     Prune,
     CloneRetire,
+    SimulatorDelete,
+    DockerRemove,
 }
 
 /// How one executed action ended.
@@ -310,6 +317,65 @@ pub enum DetailCode {
     /// Moving the clone to the system Trash failed. Carries `error`.
     #[serde(rename = "clone.retire_failed")]
     CloneRetireFailed,
+    /// The simulator item was not in the scan result or no longer meets the
+    /// conditions. Carries `reason` when a safety reason moved.
+    #[serde(rename = "simulator.not_ready")]
+    SimulatorNotReady,
+    /// The runtime or device is no longer present; there was nothing to delete.
+    #[serde(rename = "simulator.vanished")]
+    SimulatorVanished,
+    /// The native simulator deletion completed and a fresh inventory no longer
+    /// lists the item.
+    #[serde(rename = "simulator.deleted")]
+    SimulatorDeleted,
+    /// The native simulator deletion failed. Carries `error`.
+    #[serde(rename = "simulator.delete_failed")]
+    SimulatorDeleteFailed,
+    /// The command reported success, but the item is still listed afterwards.
+    #[serde(rename = "simulator.still_present")]
+    SimulatorStillPresent,
+    /// The tool-data directory is no longer in the fresh inventory.
+    #[serde(rename = "tool_data.not_in_scan")]
+    ToolDataNotInScan,
+    /// The re-check found the directory's size or activity moved.
+    #[serde(rename = "tool_data.changed")]
+    ToolDataChanged,
+    /// The directory no longer carries a valid cache signature or is no longer Safe.
+    #[serde(rename = "tool_data.no_longer_safe")]
+    ToolDataNoLongerSafe,
+    /// The tagged directory moved to the system Trash.
+    #[serde(rename = "tool_data.trashed")]
+    ToolDataTrashed,
+    /// The move to the system Trash failed. Carries `error`.
+    #[serde(rename = "tool_data.trash_failed")]
+    ToolDataTrashFailed,
+    /// The VM item is no longer in the fresh inventory.
+    #[serde(rename = "virtual_machine.not_in_scan")]
+    VirtualMachineNotInScan,
+    /// The VM item changed since the plan was made.
+    #[serde(rename = "virtual_machine.changed")]
+    VirtualMachineChanged,
+    /// The VM item moved to the system Trash.
+    #[serde(rename = "virtual_machine.trashed")]
+    VirtualMachineTrashed,
+    /// The move to the system Trash failed. Carries `error`.
+    #[serde(rename = "virtual_machine.trash_failed")]
+    VirtualMachineTrashFailed,
+    /// The container is no longer in the fresh Docker inventory.
+    #[serde(rename = "docker.not_in_scan")]
+    DockerNotInScan,
+    /// The container started or otherwise changed after the plan was made.
+    #[serde(rename = "docker.no_longer_stopped")]
+    DockerNoLongerStopped,
+    /// Docker removed the container.
+    #[serde(rename = "docker.removed")]
+    DockerRemoved,
+    /// Docker refused or failed to remove the container. Carries `error`.
+    #[serde(rename = "docker.remove_failed")]
+    DockerRemoveFailed,
+    /// Docker reported success, but the container is still listed.
+    #[serde(rename = "docker.still_present")]
+    DockerStillPresent,
 }
 
 /// What the user did, as distinct from what was deleted.
@@ -479,9 +545,11 @@ pub struct WorktreeRecord {
     /// Agent inferred from path characteristics; `None` when it cannot be identified —
     /// never guess.
     pub agent: Option<String>,
-    /// Directory size measured by the caller. `None` = unmeasurable (no permission /
-    /// timeout), which must stay distinguishable from `0` (development contract
-    /// section 3); the UI shows `unknown` rather than `0 B`.
+    /// Logical file bytes measured by the caller, not physical allocation. `None` =
+    /// unmeasurable (no permission / timeout), which must stay distinguishable from
+    /// `0` (development contract section 3); the UI shows `unknown` rather than
+    /// `0 B`. APFS clones, hard links, compression, and deduplication can make the
+    /// physical release smaller.
     pub size_bytes: Option<u64>,
     pub safety: SafetyAssessment,
 }
@@ -497,8 +565,8 @@ pub struct ArtifactRecord {
     pub project_root: String,
     /// Owning worktree; `Some(root)` for the main worktree.
     pub worktree_path: Option<String>,
-    /// `None` means unmeasurable (timeout / permission error / symlink), and must be
-    /// distinguished from `0`.
+    /// Logical file bytes, not physical allocation. `None` means unmeasurable
+    /// (timeout / permission error / symlink), and must be distinguished from `0`.
     pub size_bytes: Option<u64>,
     pub file_count: u64,
     pub last_updated_at: Option<String>,

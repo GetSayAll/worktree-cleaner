@@ -1,6 +1,12 @@
 # Worktree Cleaner Product Plan
 
-A cross-agent Git worktree and build-artifact safety audit tool. Read-only scanning by default; before deletion it gives verifiable reasons. Artifact directories go through the system Trash; worktrees are permanently removed through Git's worktree API.
+A safety audit tool for generated data on a developer machine. It began with Git
+worktrees and build artifacts and now applies the same evidence-first model to the
+other data that coding agents and development tools leave behind. Read-only
+scanning by default; before deletion it gives verifiable reasons. Directories go
+through the system Trash; worktrees are permanently removed through Git's worktree
+API; a tool-owned resource that cannot use either path gets its own native surface
+and its own confirmation.
 
 Platforms: macOS, Windows. Tech: Vue 3 + Tauri 2 + Rust (worktree-core).
 
@@ -8,30 +14,132 @@ Platforms: macOS, Windows. Tech: Vue 3 + Tauri 2 + Rust (worktree-core).
 
 ## 1. Product positioning
 
-**One-liner**: let developers dare to delete the worktrees and build artifacts on their own machines that they "don't know who created, and don't know whether they can be deleted."
+**One-liner**: let developers safely reclaim the disk that vibe coding leaves
+behind — worktrees, build outputs, caches, simulator images, agent tool data,
+containers, and virtual machines — with evidence for every deletion.
 
-**Three real problems to solve**
+**The real problem**
+
+Vibe coding creates generated data faster than a person can review it. The sizes
+and locations differ; the loss question does not.
 
 1. Codex / Claude Code / Cursor / WorkBuddy / Aider each create their own worktrees, scattered next to the repository, and nobody remembers which one is still useful. `git worktree list` only shows paths and HEAD; it can't tell you "whether this one can be deleted."
 2. Build artifacts (`node_modules`, `target`, `dist`) easily run to several GB, but one wrong deletion means re-downloading or recompiling; some directories have names that look like artifacts but have actually been committed into the repository, so deleting them loses work.
-3. Existing tools are either pure command line (like `mo purge`) with no GUI, or "one-click cleanup" that takes the judgment away — users can't see the deletion reason and don't dare to use it.
+3. Coding agents and development tools also leave caches, simulator runtimes, browser automation data, and tool-owned state outside every repository. Generic cleaners either cannot see them, or delete by directory name; a session history, a credential store, and a regenerable cache can sit under the same tool directory.
+4. Existing tools are either pure command line (like `mo purge`) with no GUI, or "one-click cleanup" that takes the judgment away — users can't see the deletion reason and don't dare to use it.
 
 **Core invariants (spanning all features)**
 
 - A deletion decision must rest on a verifiable piece of evidence (command output, path, count), not "looks like garbage."
 - If evidence can't be obtained, treat it as "unknown", and unknown is never judged safe to delete.
-- Never permanently delete artifact directory contents; artifact directories go to the system Trash. Worktrees are permanently removed through Git's worktree API, and the plan and result must say so before and after execution.
+- Every supported surface is separate: it has its own records and evidence rule, plus its own plan, re-check, executor, and result copy when it has a deletion path. A read-only surface may ship first, but it has no deletion entry point. No surface may enter another surface's plan, and no cross-surface "clean everything" action exists.
+- An agent's or a tool's private directory layout is never proof. A surface must establish ownership and regenerability from a standard marker, an official tool cache location, a native tool API, or explicit user configuration.
+- Never permanently delete artifact directory contents; artifact directories go to the system Trash. Worktrees are permanently removed through Git's worktree API. A resource that cannot safely move through the Trash may use its tool's native deletion API only when that surface is explicitly defined, and the plan and result must say that the action is permanent.
+- Session histories, transcripts, memories, credentials, user documents, and evidence stores are never cache records, even when they live under a tool's directory.
 - The main working tree can never be removed as a worktree. A separate whole-clone removal action can move the **whole clone** to the system Trash after the main worktree is clean and every linked worktree is Safe; it never deletes the main tree in place, and never batches two clones.
 
-**Target users**: intermediate and advanced developers who use 2 or more AI coding agents at the same time; their own machines, with sufficient local permissions, and no enterprise centralized control.
+**Target users**: intermediate and advanced developers who use 2 or more AI coding agents and several local toolchains; their own machines, with sufficient local permissions, and no enterprise centralized control.
+
+**The name**: the product keeps the name Worktree Cleaner. Git worktrees are the original and hardest surface: they hold uncommitted work and Git metadata, and a wrong verdict loses work. The name records where the product started; the scope is the development environment that vibe coding fills with generated data.
 
 **Delivery form**: no pure web version. There are three delivery forms — "read-only report → local daemon + browser → Tauri desktop shell" — defined in Section 10, with phasing in Section 8.
+
+### 1.1 Cleanup surfaces
+
+Each row is a separate safety surface. "Candidate" means the direction is defined
+but no deletion entry point ships until its evidence rule, executor, re-check, and
+copy are implemented and tested. A read-only surface has its own page and inventory
+but no checkbox, plan, or execute command.
+
+| Surface | Status | Ownership and regenerability evidence | Removal and recoverability |
+|---|---|---|---|
+| Git worktrees and independent clones | shipped | Git metadata, worktree status, upstream and merge facts, path guard, whitelist | Worktrees through Git's worktree API; whole clone through the system Trash; branch refs remain |
+| Repository build artifacts | shipped | recognised kind, Git tracked/ignored state, activity, credentials, symlink checks | System Trash; recoverable until emptied |
+| Tagged build caches | shipped | `CACHEDIR.TAG`, credentials, activity, symlink and whitelist checks | System Trash; recoverable |
+| Known system and tool caches | shipped | known cache-root table (including npm, pnpm, Cargo, SwiftPM, Playwright, Homebrew, uv, pip, Go modules), owner evidence, activity, credentials | System Trash; recoverable |
+| Simulator runtimes and devices | shipped | native inventory plus age and in-use facts | native `simctl` API; permanent, explicitly confirmed |
+| Agent tool data | cleanup shipped for tagged caches; unknown rows read-only | a valid `CACHEDIR.TAG` signature; unknown or session-shaped children are never candidates | System Trash; recoverable; session and evidence data are never records |
+| Container data | stopped-container cleanup shipped; aggregate report read-only | Docker's own `docker ps -a` for individual containers and `docker system df` for the aggregate report | `docker rm` for explicitly selected stopped containers; permanent, explicitly confirmed; images, volumes and build cache remain read-only |
+| Virtual-machine data | explicit-selection cleanup shipped; stronger in-use check is a candidate | Recognised standard bundle and disk-image extensions under a folder the reader selects; explicit selection and shutdown confirmation; no hypervisor layout is assumed | System Trash; recoverable; the page says the shutdown confirmation is not a native in-use check |
+| General OS, home, and administrator-owned data | out | no product-level ownership evidence | none |
+
+A candidate surface is not a marketing claim. It becomes shipped only when a test
+fails if its evidence or its separate-executor boundary regresses. The code boundary
+is `crates/worktree-core/src/surface.rs`: it names the surface, its removal
+mechanism, and whether it is read-only; a safety-evaluated record also exposes the
+common target, logical-size, and safety fields. Each concrete surface owns its own
+snapshot, plan, re-check, and executor; a read-only report without a safety verdict
+is listed there but does not implement the safety-record trait.
+
+### 1.2 Evidence from a real cleanup
+
+A real 926 GB macOS cleanup in November 2026 produced the constraints below. The
+numbers are evidence for the order of work, not product claims.
+
+- A Chrome `code_sign_clone` tree showed 209 GB by logical size and by `du`, but
+  deleting it freed about 2 GB. APFS `clonefile` shared extents. Logical bytes are
+  never a promise of physical release.
+- Removing four old simulator runtimes and two old devices took CoreSimulator from
+  about 17 GB to 3.5 GB, while the runtime and devices still in use were kept.
+- The largest consumers were `~/Develop` (411 GB), `~/Library` (174 GB),
+  `~/.codex` (33 GB), `~/SayAllUpgradeLab` (21 GB), and `~/.dimcode` (16 GB). The
+  first is source and projects; the rest mix caches, tool data, and evidence.
+- `~/Develop` held about 26 GB of project build output, and package caches
+  included uv (7.3 GB) and npm `_npx` (4.8 GB); some were in active use.
+- The session raised free space by about 57 GB. `df` and the tools' recorded totals
+  did not agree exactly because the machine kept building and because Trash and
+  native deletion release space at different times.
+
+The lessons are product rules:
+
+1. Every filesystem size shown is a logical-size estimate. Docker's report stays
+   Docker's own mixture of units and is not converted into bytes. Physical release
+   is observed only after the Trash is emptied or a native delete completes, never
+   inferred from a directory's reported size.
+2. Cleanup is chosen per surface, never by a single `du` total. A large logical
+   number is a reason to inspect, not a reason to delete.
+3. An in-use build or cache is not a cleanup candidate. Recent activity, locks,
+   and a native "booted" or "in use" answer are evidence; process-name guessing is
+   not.
+4. A tool directory is not a cache. Session histories, transcripts, memories,
+   credentials, and evidence stores stay out (D33).
+5. A native tool API is used only when moving a directory is impossible or unsafe.
+   The plan must say that the action is permanent.
+
+### 1.3 Surface priority
+
+This is the order for expanding the product. It is not a release promise; an item
+starts when its evidence rule and its regression test are defined.
+
+| Priority | Work | Status | Why | Done when |
+|---|---|---|---|---|
+| 1 | Surface framework | shipped | A new cleaner must not enter `ProjectSnapshot` or another surface's plan | A generic surface contract has one shipped module and one test that rejects a cross-surface record |
+| 2 | Measurement truth across surfaces | shipped for copy and contracts | APFS clones, hard links, compression and deduplication make logical size larger than released space | Every filesystem surface labels logical bytes; Docker displays its own size report rather than a logical-byte promise; no result claims physical release; a native delete reports its own permanent outcome |
+| 3 | Simulator runtimes and devices (macOS) | shipped | Large, tool-owned, and currently outside every surface; the real cleanup halved CoreSimulator | `simctl` inventory records booted/in-use state and age; booted, recently used, and unknown-age items are Unsafe; deletion is permanent, explicit, and tested |
+| 4 | Agent tool data, tagged caches first | inventory and tagged-cache cleanup shipped | `~/.codex` and `~/.dimcode` are large, but session and evidence data must not be treated as cache | The inventory lists user-selected roots; only a Safe child with a valid `CACHEDIR.TAG` can move to the Trash; sessions are never records |
+| 5 | More package-manager caches | shipped | uv and npm `_npx` were large; the existing cache surface already has the right model | The known cache table includes the new official locations and Trash-only re-checks |
+| 6 | Container and VM data | narrow cleanup shipped; broader prune and stronger VM checks are candidates | Docker was about 10 GB; a stopped container may hold local data; a VM disk can hold the only copy of its state | Object-level stopped-container removal uses `docker rm` with explicit permanent confirmation; VM removal uses explicit selection, a shutdown acknowledgement, and the system Trash; a native VM in-use check remains open |
+| out | Chrome `code_sign_clone`, general OS caches, administrator-owned data | out | Small real release, no safe generic rule, or outside a developer's own permissions | No entry point exists |
+
+### 1.4 Open questions
+
+- How should a tool prove that a directory is a cache when it writes no standard
+  marker? Until it does, the surface must be read-only rather than guess from the
+  tool's name.
+- Should native-deletion surfaces share the existing plan page as a separate
+  channel, or get their own confirmation page? They may never share an executor.
+- How can a VM's shutdown and in-use state be verified without a vendor-specific
+  layout? The first version relies on an explicit shutdown acknowledgement and the
+  system Trash; a native hypervisor check remains open.
+- How should the result page describe physical release after the user empties the
+  Trash, without reading `df` and presenting a noisy number as exact?
 
 ---
 
 ## 2. Core concept: three safety levels
 
-All worktrees and build artifacts fall into one of three levels, and the level is derived from the "reason list", not from an independent score.
+All cleanup records, on every surface, fall into one of three levels, and the
+level is derived from the "reason list", not from an independent score.
 
 | Level | Meaning | UI presentation | Selectable by default |
 |---|---|---|---|
@@ -49,10 +157,14 @@ Fixed left-side navigation + top project bar.
 
 ```
 Top bar: project path · scan time · three-level counts · [Rescan]
-Sidebar: Project / Repositories / Overview / Worktree / Build artifacts / System caches / Build caches / Disk hygiene / Cleanup plan / History / Settings
+Sidebar: Project / Repositories / Overview / Worktree / Build artifacts / System caches / Build caches / Simulators / Tool data / Containers / Virtual machines / Disk hygiene / Cleanup plan / History / Settings
 ```
 
-Before a scan, only "Welcome" in the sidebar is available; data pages appear only after the scan completes.
+Each new cleanup surface gets its own page and its own snapshot. It does not add
+rows to the worktree or artifact pages. A read-only surface has a page but no
+cleanup action; a candidate surface has no page until its inventory ships.
+
+Before a scan, project data pages require a completed scan. Surfaces that do not depend on one repository — system caches, simulators, tool data, Docker, and virtual machines — may open directly.
 
 ### 1. Welcome / project selection
 
@@ -83,7 +195,7 @@ Whole-clone removal is a separate action for the whole repository, not a worktre
 ### 3. Overview
 
 - Three large cards: safe to clean (count + releasable space), needs confirmation (count), must not be deleted (count).
-- Main number: **estimated releasable space** (the sum of checked Safe + Review items). It is an estimate and is presented as one: items whose size could not be measured contribute nothing to it and are counted separately, so any total that includes one is shown as a lower bound (`≥`).
+- Main number: **estimated logical size** (the sum of checked Safe + Review items). It is an estimate and is presented as one: items whose size could not be measured contribute nothing to it and are counted separately, so any total that includes one is shown as a lower bound (`≥`). The figure is the sum of file lengths; APFS clone copies, hard links, compression, and deduplication can make the physical release smaller.
 - Safe items are selected by default. After a run, the selection is cleared, but the remaining Safe items stay selectable: when nothing is selected, the overview offers "Select all Safe items", which adds them back without clearing any explicit Review selection.
 - Two summary lists: the 5 largest worktrees and the 5 largest build artifacts; each row includes a level badge and a one-line primary reason, and clicking jumps to the corresponding page.
 - Scan warning area (if any).
@@ -127,11 +239,12 @@ Bottom floating action bar: `N selected · X to free` → "View cleanup plan".
 
 A separate, opt-in page for the caches that do not belong to one repository. It is deliberately not part of `ProjectSnapshot`: a project cleanup must never act on a cache just because both appeared in one scan.
 
-- The inventory covers known cache roots only: on macOS, the user's `~/Library/Caches` children (including unknown owners as `Review`), `~/.cache`, Xcode DerivedData and iOS DeviceSupport, and the standard npm / pnpm / Cargo / SwiftPM / Playwright / Homebrew caches. On Windows it uses `%LOCALAPPDATA%` equivalents for the same package-manager caches; Xcode roots do not exist there.
+- The inventory covers known cache roots only: on macOS, the user's `~/Library/Caches` children (including unknown owners as `Review`), `~/.cache`, Xcode DerivedData and iOS DeviceSupport, and the standard npm / pnpm / Cargo / SwiftPM / Playwright / Homebrew / uv / pip / Go module caches. The DerivedData root already contains its per-project `SourcePackages` checkouts, so they are counted in that cache rather than listed as a second entry. On Windows it uses `%LOCALAPPDATA%` equivalents for the same package-manager caches; Xcode roots do not exist there.
 - A known cache is `Safe` with positive evidence naming the cache kind. A directory under a cache root whose owner is not in the table is `Review` with `af.unknown_cache`; it is never selected automatically. A nested repository, an escaping symlink or a whitelist hit makes it `Unsafe`. A credential-looking file is `af.credentials` at `Review`: a package cache routinely carries third-party fixtures and public certificate material, and the evidence names the file so the reader confirms before selecting it.
 - Recent activity is `Review`, not `Safe`. The page tells the reader to close the owning application before selecting a cache.
 - The selected cache directories form their own plan object, ordered by size descending, and are moved through the system Trash. The cache executor re-checks path, size and verdict before each move; it does not use the worktree/artifact executor and cannot remove a worktree.
 - The page does not read Docker's data directory, CI runner state, Application Support, Downloads or arbitrary `~/Library` content. Those are not cache records and have no safe generic deletion rule.
+- Agent tool data is not part of this page. It belongs to the separate surface in §1.1: only a Safe child with a valid `CACHEDIR.TAG` may move to the Trash; session histories and evidence stores never become records.
 
 ### 5.2 Build caches
 
@@ -182,7 +295,7 @@ Before execution, walk through each item; if one fails, show the blocking reason
 ### 7. Execution result
 
 - Per-item results: success / skipped / failed, each with its reason. The table is ordered by size descending, with an unmeasurable size last. A skipped or failed row offers "Show in Finder" so the reader can inspect what remains.
-- Summary: **worktree bytes freed immediately**, **artifact bytes waiting in the Trash**, the total after emptying the Trash, the number of artifact directories moved, the number of worktrees permanently removed, and the prune result. **Only measured `Ok` bytes count**: an artifact that left together with its worktree was not a separate move, and a skipped or failed item freed nothing. A size that was never measurable is counted as unknown rather than as `0 B`. Moving a directory to the Trash does not free disk space until the Trash is emptied; the result page must say which bytes are recoverable and which are already free. The volume's free space is not read before and after, so nothing here claims to be exact.
+- Summary: **logical bytes in permanently removed worktrees**, **logical bytes waiting in the Trash**, the logical total after emptying the Trash, the number of artifact directories moved, the number of worktrees permanently removed, and the prune result. **Only measured `Ok` bytes count**: an artifact that left together with its worktree was not a separate move, and a skipped or failed item freed nothing. A size that was never measurable is counted as unknown rather than as `0 B`. Moving a directory to the Trash does not free disk space until the Trash is emptied; the result page must say which bytes are recoverable and which are already free. The volume's free space is not read before and after, so nothing here claims to be exact, and the page says that the figures are logical file bytes.
 - The summary names the largest remaining items when there are skipped or failed rows (otherwise the largest handled items), so the reader knows what to inspect first.
 - Failed items: provide copyable reason text and the corresponding command, for manual handling.
 - Action buttons: "Open Trash", "View log", "Rescan".
@@ -290,7 +403,7 @@ pub struct ProjectSnapshot {
     pub worktrees: Vec<WorktreeRecord>,
     pub artifacts: Vec<ArtifactRecord>,
     pub clone_retirement: CloneRetirement, // clone-level readiness; never in a cleanup plan
-    pub hygiene: HygieneReport,        // see Section 5.4; never an input to a deletion decision (D24)
+    pub hygiene: HygieneReport,        // see Section 5.5; never an input to a deletion decision (D24)
     pub warnings: Vec<String>,         // scan degradation notes
 }
 
@@ -442,7 +555,43 @@ Also: the artifact directory itself must never be treated as a "project root" an
 
 An entry count is the wrong bound, and was one: set to cover "an ordinary dependency tree" at 50,000, it sat below the 138,857- and 237,522-entry `node_modules` on the development machine, so those reported `could not complete the check`, were skipped at execution, and the result page showed a column of unexplained skips. **Measured**, walking every entry: 5,786 entries in 76ms, 49,913 in 795ms, 138,857 in 859ms, 237,522 in 1.63s — entry count never tracked cost. The count survives only as a ceiling of 1,000,000 for a pathological tree, far above anything real.
 
-### 5.3 Fail closed
+### 5.3 Simulator, Docker, and tool-data checks
+
+The native and tool-data surfaces use their own reason families; they never enter
+the worktree or artifact decision tables.
+
+**Simulator (`sim.*`)**
+
+| Reason code | Condition | Level | Evidence text |
+|---|---|---|---|
+| `sim.rebuildable` | an available runtime has no associated devices and is not internal | Safe (positive) | `no device references it; Apple can download the runtime again` |
+| `sim.unavailable` | the runtime or device reports `isAvailable=false` | Review | `xcrun reports isAvailable=false` |
+| `sim.internal` | the runtime reports `isInternal=true` | Unsafe | `xcrun reports isInternal; it is not a normal cleanup candidate` |
+| `sim.in_use` | a device, or a runtime with a device, is booted | Unsafe | `N booted device(s) reference this runtime` / `xcrun reports state=Booted` |
+| `sim.devices_present` | a runtime has associated devices | Review | `N device(s) reference it; their data may become unusable` |
+| `sim.device_data` | every device may hold local app state | Review | `simctl data can contain app data that is not in a repository` |
+| `sim.recent_activity` | the newest device use is within the 30-day idle window | Unsafe | `last used N days ago` |
+| `sim.unknown_age` | `simctl` reports no usable `lastUsedAt` for at least one associated device | Unsafe | `at least one device has no usable lastUsedAt; idleness cannot be established` |
+| `sim.whitelisted` | the runtime bundle or device path matches the whitelist | Unsafe | `matches the whitelist rule <rule>` |
+| `sim.cannot_verify` | the inventory or a size measurement is incomplete | Review | `could not complete the check` |
+
+**Docker containers (`dk.*`)**
+
+| Reason code | Condition | Level | Evidence text |
+|---|---|---|---|
+| `dk.stopped` | `docker ps -a` reports `State=exited`, `created`, or `dead` | Review | `Docker reports state=exited; its writable layer is not an image` |
+| `dk.running` | `docker ps -a` reports `State=running`, `paused`, or `restarting` | Unsafe | `Docker reports state=running` |
+
+**Tool data**
+
+Tool data reuses the artifact family with different evidence. A child is
+`af.rebuildable` at `Safe` only when its `CACHEDIR.TAG` carries the standard
+signature. Without that signature it is `af.unknown_cache` at `Review`.
+`af.recent_activity`, `af.cannot_verify`, and `af.whitelisted` apply to a tagged
+child as they do to a cache. The executor re-reads the child and requires
+`Safe`; a plan that claims `Review` is refused.
+
+### 5.4 Fail closed
 
 Any failure during the scan must raise the level, never lower it:
 
@@ -455,7 +604,7 @@ Any failure during the scan must raise the level, never lower it:
 | size measurement timed out | show `≥ X MB (scan incomplete)`, add `af.cannot_verify` |
 | failed to determine the default branch | `merged_into_default = None`; all entries that depend on merge status are judged `Review` unless a more severe reason decides otherwise |
 
-### 5.4 Disk hygiene audit
+### 5.5 Disk hygiene audit
 
 A second, independent pass over the same scan results, checking the policy in `docs/DISK_HYGIENE.md`: where worktrees live, how they are named, how long they live, where build output goes, what the volume has left. It reuses the worktree and artifact records the scan already built and asks only two further questions (the repository's ignore rules for the two declared paths, and free space), so it costs one extra directory walk per cache slot rather than a second scan.
 
@@ -565,13 +714,16 @@ Item 6 also guards against accidents such as "a variable being empty during conc
 
 ## 7. Boundaries and non-goals
 
-- **No permanent deletion of artifact directories**, and no switch to bypass the Trash. Worktrees are permanently removed through Git's worktree API; that is the only permanent path, and the UI must say so before execution.
+- **No permanent deletion of artifact directories**, and no switch to bypass the Trash. Worktrees are permanently removed through Git's worktree API. Simulator runtimes and stopped Docker containers use their native APIs and are permanent by nature; each surface is defined in §1.1 and the plan says so before execution. No ad-hoc permanent-delete path exists.
 - **Never delete the main working tree in place**, even if it looks clean. The only way a main working tree leaves is the separate whole-clone removal action, which moves the whole clone to the Trash after every linked worktree is Safe.
 - **Never execute cleanup automatically**; scanning and cleanup are always two explicit steps.
-- **No cleaning of general `~/Library` content, Application Support, the Downloads directory, or installers.** The separate System caches page is limited to the known cache roots in §5.1; unknown cache owners are `Review` and never selected automatically.
+- **Not a general disk cleaner.** No Documents, Photos, Downloads, installers, arbitrary `~/Library` content, Application Support, system caches, Time Machine snapshots, or administrator-owned assets. Tool-data cleanup is limited to a Safe child with a valid `CACHEDIR.TAG`; Docker cleanup is limited to explicitly selected stopped containers; VM cleanup is limited to explicitly selected bundles or disk images with a shutdown acknowledgement. Unknown tool rows, Docker images/volumes/build cache, and unselected VMs remain inventory only.
+- **No cleaning of agent sessions or evidence.** Histories, transcripts, memories, logs, credentials, and user documents are never cache records, even under a tool's directory. Only a cache subdirectory with surface evidence may be listed.
+- **No guessing from a vendor layout.** The core must not require an agent's or tool's private directory names. Unknown tool data is reported as unknown or `Review`, never selected automatically.
+- **No cross-surface batch cleanup.** Each surface has its own plan, re-check, and executor. The UI may show separate channels in one confirmation, but it never merges their records or lets one executor act on another surface's items.
 - **No modifying repository contents**: apart from the worktree removal / prune API and moving an eligible whole clone to the Trash, no write to the repository is executed; no automatic `git branch -d`, no automatic push.
 - **No judging "whether this branch is still needed"**: report only verifiable facts (unmerged, the branch's upstream state, how many days idle) and leave the conclusion to the user.
-- No multi-project batch cleanup; the workspace page can scan every discovered repository, but each repository keeps its own snapshot and cleanup plan. A clone can be removed only as one whole-clone action; two clones are never moved together. Worktrees are still removed only through Git's worktree API.
+- No multi-project or cross-surface batch cleanup; the workspace page can scan every discovered repository, but each repository keeps its own snapshot and cleanup plan. A clone can be removed only as one whole-clone action; two clones are never moved together. Worktrees are still removed only through Git's worktree API.
 
 ---
 
@@ -588,6 +740,14 @@ Item 6 also guards against accidents such as "a variable being empty during conc
 | P6 | wrap-up: settings persistence, history, export, Tauri desktop shell (optional) | settings survive a restart; history comes from the real operation log |
 
 The definitions of the delivery forms and the responsibilities of each form are in Section 10; the executable acceptance criteria for each phase are in Section 5 of `docs/DEV_CONTRACT.md`.
+
+The cleanup paths in §1.1 are not part of P0–P6. Each one starts a separate
+proposal and phase when it is approved; adding a surface never reopens the
+worktree, artifact, or cache decision tables. The surface framework, the simulator
+surface, the tool-data tagged-cache cleanup, the expanded package-cache table, the
+Docker stopped-container cleanup and aggregate report, and the explicit VM Trash
+cleanup are implemented in the current desktop build. Broader Docker prune and a
+native VM in-use check remain candidates.
 
 These pages were built as a prototype covering only look and interaction, and that description no longer holds: the desktop shell runs the real scanner and the real executor over Tauri IPC, and `src/mock/` survives only for the browser preview, where every page using it is labelled as sample data. The Form A phase still switches the data source to a snapshot JSON dragged in by the user, and the Form B phase to HTTP requests.
 
@@ -606,7 +766,7 @@ src/
   types.ts                   types aligned with the Rust serde output (including SafetyStatus / Reason / record structures)
   format.ts                  size, time, and path display
   styles.css                 design tokens and component styles (light / dark sets)
-  mock/snapshot.ts           sample data: 6 worktrees, 14 artifacts, a hygiene audit, history records, settings defaults
+  mock/snapshot.ts           sample data: worktrees, artifacts, caches, simulators, tool data, Docker and VM reports, a hygiene audit, history records, settings defaults
   components/
     SafetyBadge.vue          three-level safety badge
     ReasonList.vue           reason list (sorted by severity, with evidence lines)
@@ -619,8 +779,14 @@ src/
     WorktreesView.vue        worktree list and expanded detail
     ArtifactsView.vue        build artifacts (grouped by worktree, size threshold, sorting)
     CacheView.vue            separate system-cache inventory, cache plan and result
+    BuildCachesView.vue      tagged build-cache inventory and plan
+    SimulatorView.vue        native simulator inventory, permanent plan and result
+    ToolDataView.vue         tool-data inventory and tagged-cache cleanup
+    ContainerView.vue        Docker aggregate report and stopped-container cleanup
+    VirtualMachineView.vue   VM inventory and explicit Trash cleanup
     HygieneView.vue          disk hygiene: rule status, findings by rule, accepted exceptions, the wiring that prevents a recurrence
     CleanupPlanView.vue      cleanup plan and confirmation (Channel A / Channel B / preconditions / export)
+    RetireCloneView.vue      whole-clone retirement confirmation
     ResultView.vue           execution result
     HistoryView.vue          history log
     SettingsView.vue         settings

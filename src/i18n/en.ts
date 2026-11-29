@@ -25,9 +25,7 @@ export const en = {
   },
   app: {
     name: "Worktree Cleaner",
-    // Intentionally blank until the tagline is decided. The key stays so that
-    // landing the copy later is a one-line edit and nothing else has to move.
-    tagline: "",
+    tagline: "Safe cleanup for the disk your coding agents leave behind.",
     readOnlyNote:
       "Read-only scan · every deletion is checked again.",
     versionNote: "v{{version}}",
@@ -51,6 +49,10 @@ export const en = {
     workspace: "Repositories",
     caches: "System caches",
     buildCaches: "Build caches",
+    simulators: "Simulators",
+    toolData: "Tool data",
+    containers: "Containers",
+    virtualMachines: "Virtual machines",
     overview: "Overview",
     worktrees: "Worktree",
     artifacts: "Build artifacts",
@@ -154,6 +156,22 @@ export const en = {
       rebuildable: "regenerable directory",
       unknown_cache: "cache owner is not recognised"
     },
+    dk: {
+      stopped: "the stopped container may hold local data",
+      running: "the container is in use"
+    },
+    sim: {
+      rebuildable: "regenerable simulator runtime",
+      unavailable: "the simulator item is unavailable",
+      internal: "Apple-internal simulator runtime",
+      in_use: "the simulator is in use",
+      devices_present: "devices still use this runtime",
+      device_data: "the device may hold local app state",
+      recent_activity: "used within the idle window",
+      unknown_age: "last use is unknown",
+      whitelisted: "protected by a whitelist rule",
+      cannot_verify: "could not complete the check"
+    },
     cl: {
       eligible:
         "the main worktree is clean and every linked worktree is Safe; the whole clone can be removed",
@@ -219,6 +237,41 @@ export const en = {
         retired: "The whole clone was moved to the {{trash}}.",
         retire_failed:
           "The clone could not be moved to the {{trash}}. Its linked worktrees may already be removed; the main clone is still on disk."
+      },
+      simulator: {
+        not_ready:
+          "The simulator item was not removed because its state changed after the plan was made.",
+        vanished: "The simulator item no longer exists.",
+        deleted: "deleted through simctl; this cannot be undone",
+        delete_failed:
+          "simctl could not delete this item. It may be in use, or Xcode may need it.",
+        still_present:
+          "simctl reported success, but the item is still listed. Nothing was confirmed as removed."
+      },
+      tool_data: {
+        not_in_scan: "No longer in the fresh inventory; nothing was moved.",
+        changed: "changed since the plan was made; not moved",
+        no_longer_safe: "no longer a safe tagged cache: {reason}; not moved",
+        trashed: "moved to the {{trash}}",
+        trash_failed:
+          "The directory could not be moved to the {{trash}}. It may be in use, or the account may lack permission."
+      },
+      virtual_machine: {
+        not_in_scan: "No longer in the fresh inventory; nothing was moved.",
+        changed: "changed since the plan was made; not moved",
+        trashed: "moved to the {{trash}}",
+        trash_failed:
+          "The VM item could not be moved to the {{trash}}. It may be in use, or the account may lack permission."
+      },
+      docker: {
+        not_in_scan: "No longer in the fresh Docker inventory; nothing was removed.",
+        no_longer_stopped:
+          "The container is no longer stopped; Docker did not remove it.",
+        removed: "removed with docker rm; this cannot be undone",
+        remove_failed:
+          "Docker did not remove this container. It may have started, or the daemon refused.",
+        still_present:
+          "Docker reported success, but the container is still listed. Nothing was confirmed as removed."
       }
     },
     // The name of the field that moved, for the `changed` codes. Without these
@@ -299,7 +352,9 @@ export const en = {
       worktreeRemove: "Remove Worktree",
       trashMove: "Move to {{trash}}",
       prune: "Clean up leftovers",
-      cloneRetire: "Remove whole clone"
+      cloneRetire: "Remove whole clone",
+      simulatorDelete: "Delete simulator item",
+      dockerRemove: "Remove Docker container"
     },
     outcome: {
       // Every row on the result page is a deletion, so the label says what happened
@@ -490,8 +545,8 @@ export const en = {
     stats: {
       directories: "Cache directories",
       directoriesSub: "Read-only inventory",
-      bytes: "Measured cache size",
-      bytesSub: "Across every listed cache",
+      bytes: "Logical cache size",
+      bytesSub: "Logical bytes across every listed cache",
       bytesUnknown: (count: number) =>
         count === 1 ? "1 directory could not be measured" : `${count} directories could not be measured`,
       selected: "Selected",
@@ -546,8 +601,8 @@ export const en = {
     stats: {
       caches: "Build caches",
       cachesSub: "Directories carrying CACHEDIR.TAG",
-      bytes: "Measured size",
-      bytesSub: "Across every listed build root",
+      bytes: "Logical size",
+      bytesSub: "Logical bytes across every listed build root",
       bytesUnknown: (count: number) =>
         count === 1 ? "1 build root could not be measured" : `${count} build roots could not be measured`,
       selected: "Selected",
@@ -582,8 +637,266 @@ export const en = {
     footer: "Only tagged build roots are in scope; an untagged directory needs its own reason to be removed.",
     backToProject: "Back to project"
   },
+  simulators: {
+    title: "Simulators",
+    lede:
+      "A read-only inventory of CoreSimulator runtimes and devices. Deletion uses simctl and is permanent; only items you select explicitly are removed.",
+    unsupported:
+      "This build has no simctl inventory. Simulator cleanup is not available here.",
+    rulesSummary:
+      "A runtime with no devices is Safe only when Apple can download it again. A device is Review only after the idle window because its data can hold local state; a booted, recently used, or unknown-age item is Unsafe.",
+    scanning: "Scanning simulators…",
+    rescan: "Rescan simulators",
+    scanFailed:
+      "The simulator inventory did not finish. Try again; the operation log has the technical detail.",
+    stats: {
+      runtimes: "Runtimes",
+      runtimesSub: "Installed simulator runtimes",
+      devices: "Devices",
+      devicesSub: "Simulator device data sets",
+      bytes: "Logical size",
+      bytesSub: "Logical bytes from simctl and runtime bundles",
+      bytesUnknown: (count: number) =>
+        count === 1 ? "1 simulator item could not be measured" : `${count} simulator items could not be measured`,
+      selected: "Selected",
+      selectedSub: (bytes: string) => `${bytes}; permanent deletion`
+    },
+    inventoryTitle: "Simulator inventory",
+    inventoryHint: "Runtimes and devices are separate rows; a booted item is never selectable",
+    empty: "No simulator runtimes or devices were reported.",
+    devices: (count: string) => `${count} ${count === "1" ? "device" : "devices"}`,
+    runtime: "runtime",
+    device: "device",
+    booted: "booted",
+    shutdown: "shutdown",
+    permanentWarning:
+      "simctl deletion is permanent. The runtime or device data cannot be restored.",
+    planTitle: "Simulator cleanup plan",
+    planHint: "Every item is re-read before the command runs",
+    planLede:
+      "These items will be deleted through simctl. This is a permanent native deletion and cannot be undone.",
+    noSelection: "Select a simulator item to build a plan.",
+    planTotal: (bytes: string) => `Selected logical size: ${bytes}`,
+    ackConfirm:
+      "I reviewed the selected simulator items. I understand that simctl deletion is permanent and cannot be restored.",
+    execute: "Delete selected with simctl",
+    running: "Deleting…",
+    resultTitle: "Simulator result",
+    resultSummary: (done: number, bytes: string, failed: number) =>
+      `Deleted ${done} simulator items (${bytes}); ${failed} selected items were not deleted.`,
+    columns: {
+      target: "Item",
+      detail: "Detail",
+      result: "Result",
+      size: "Size"
+    },
+    history: "View history",
+    footer: "Session histories and device app data are not cache records; this page lists only simctl runtimes and devices.",
+    backToProject: "Back to project"
+  },
+  toolData: {
+    title: "Tool data",
+    lede:
+      "An inventory of one development tool's data directory. Only a Safe child with a valid CACHEDIR.TAG can move to the {{trash}}; unknown directories remain read-only.",
+    scopeTitle: "Tool directory",
+    scopeHint:
+      "Choose the directory a coding agent or development tool writes to. This surface never reads above it.",
+    noScope: "No folder has been selected yet.",
+    chooseFolder: "Choose folder",
+    pathPlaceholder: "Absolute path to the tool directory",
+    scan: "Inspect folder",
+    scanning: "Inspecting tool data…",
+    rescan: "Inspect again",
+    scanFailed:
+      "The tool-data inventory did not finish. Try again; the operation log has the technical detail.",
+    rulesSummary:
+      "Only a directory carrying a valid CACHEDIR.TAG signature is marked as a cache. Session, transcript, memory, credential, and evidence directories are not listed at all.",
+    stats: {
+      directories: "Directories",
+      directoriesSub: "Immediate children of the selected tool directory",
+      bytes: "Logical size",
+      bytesSub: "Logical bytes; this is not a promise of physical release",
+      bytesUnknown: (count: number) =>
+        count === 1 ? "1 directory could not be measured" : `${count} directories could not be measured`,
+      excluded: "Not listed",
+      excludedSub: (count: number) =>
+        count === 1 ? "1 session or evidence directory was omitted" : `${count} session or evidence directories were omitted`
+    },
+    inventoryTitle: "Tool directories",
+    inventoryHint: "Only Safe caches with a valid CACHEDIR.TAG can be selected",
+    cacheTag: "valid CACHEDIR.TAG",
+    unknown: "not a proven cache",
+    files: (count: string) => `${count} files`,
+    selectAll: "Select all safe tagged caches",
+    planTitle: "Tool-data cleanup plan",
+    planHint: "Every selected cache is re-read before it moves",
+    planLede: "Selected caches move to the {{trash}} and can be restored until it is emptied.",
+    noSelection: "Select a safe tagged cache to build a plan.",
+    planTotal: (bytes: string) => `Selected logical size: ${bytes}`,
+    planBlockers: {
+      notSafe: (path: string) => `The selected tool-data directory is no longer a safe tagged cache: ${path}`
+    },
+    execute: "Move selected to {{trash}}",
+    running: "Moving…",
+    resultTitle: "Tool-data result",
+    resultSummary: (trashed: number, bytes: string, failed: number) =>
+      `Moved ${trashed} tagged caches to the {{trash}} (${bytes}); ${failed} selected items were not moved.`,
+    columns: {
+      target: "Directory",
+      detail: "Detail",
+      result: "Result",
+      size: "Size"
+    },
+    openTrash: "Open {{trash}}",
+    empty: "No immediate child directories were found.",
+    excludedNotice: (count: number) =>
+      count === 1
+        ? "1 session or evidence directory was deliberately omitted. It is not a cleanup record."
+        : `${count} session or evidence directories were deliberately omitted. They are not cleanup records.`,
+    footer:
+      "Only a directory with a valid CACHEDIR.TAG is eligible. Session, transcript, memory, credential, and evidence directories are never cleanup records.",
+    backToProject: "Back to project"
+  },
+  containers: {
+    title: "Containers",
+    lede:
+      "Docker's aggregate size report and its individual containers. Only a stopped container can be selected for native removal; images, volumes, and build cache stay read-only here.",
+    available: "Docker answered the size report.",
+    unavailable:
+      "Docker is not available or did not answer. Nothing was changed.",
+    scanning: "Reading Docker's size report…",
+    rescan: "Read again",
+    scanFailed:
+      "The container inventory did not finish. Try again; the operation log has the technical detail.",
+    rulesSummary:
+      "The aggregate report is read-only. A stopped container is Review because its writable layer may hold local data; a running container is Unsafe. docker rm is permanent and requires explicit confirmation.",
+    stats: {
+      kinds: "Resource kinds",
+      kindsSub: "Rows reported by docker system df",
+      active: "Active resources",
+      activeSub: "Sum of Docker's active counts",
+      reclaimable: "Reclaimable rows",
+      reclaimableSub: "Rows where Docker reports a reclaimable amount"
+    },
+    inventoryTitle: "Docker resources",
+    inventoryHint: "Docker's aggregate report; container removal is a separate object list below",
+    containersTitle: "Docker containers",
+    containersHint: "Only stopped containers can be selected; nothing is selected by default",
+    selectAll: "Select all stopped containers",
+    planTitle: "Docker container cleanup plan",
+    planHint: "Every selected container is checked again before docker rm",
+    planLede:
+      "docker rm removes the container and its writable layer permanently. It cannot be undone.",
+    planBlockers: {
+      notStopped: (id: string) => `The selected Docker container is not stopped: ${id}`
+    },
+    noSelection: "Select a stopped container to build a plan.",
+    ackConfirm:
+      "I reviewed the selected stopped containers. I understand that docker rm is permanent and cannot be restored.",
+    execute: "Remove selected with docker rm",
+    running: "Removing…",
+    resultTitle: "Docker container result",
+    resultSummary: (removed: number, failed: number) =>
+      `Removed ${removed} containers; ${failed} selected containers were not removed.`,
+    containerColumns: {
+      target: "Container",
+      detail: "Detail",
+      result: "Result"
+    },
+    emptyContainers: "Docker reported no containers.",
+    active: "active",
+    total: "total",
+    columns: {
+      kind: "Kind",
+      active: "Active",
+      count: "Count",
+      size: "Size",
+      reclaimable: "Reclaimable"
+    },
+    empty: "Docker reported no resource rows.",
+    footer:
+      "The aggregate report and image/volume/build-cache rows are read-only. Container removal is limited to stopped containers and is permanent; broader prune remains a separate decision.",
+    backToProject: "Back to project"
+  },
+  virtualMachines: {
+    title: "Virtual machines",
+    lede:
+      "An inventory of VM bundles and disk images under one folder. A VM is never selected by default; an explicitly chosen item can move to the {{trash}} after a re-check.",
+    scopeTitle: "VM folder",
+    scopeHint:
+      "Choose a folder holding VM bundles or disk images. Only immediate children with a recognised extension are listed.",
+    noScope: "No folder has been selected yet.",
+    chooseFolder: "Choose folder",
+    pathPlaceholder: "Absolute path to the VM folder",
+    scan: "Inspect folder",
+    scanning: "Inspecting virtual machines…",
+    rescan: "Inspect again",
+    scanFailed:
+      "The virtual-machine inventory did not finish. Try again; the operation log has the technical detail.",
+    rulesSummary:
+      "A VM is not a cache. Recognising an extension only describes the item; the reader must select it and confirm that the machine is shut down before it moves to the {{trash}}.",
+    stats: {
+      bundles: "VM bundles",
+      bundlesSub: "Directories such as .utm, .pvm, and .vmwarevm",
+      disks: "Disk images",
+      disksSub: "Files such as .qcow2, .vmdk, .vdi, and .iso",
+      bytes: "Logical size",
+      bytesSub: "Logical bytes; sparse disks and snapshots can release less",
+      bytesUnknown: (count: number) =>
+        count === 1 ? "1 item could not be measured" : `${count} items could not be measured`
+    },
+    inventoryTitle: "Virtual machines and disks",
+    inventoryHint: "No item is selected by default; every move requires an explicit plan",
+    selectAll: "Select all inventoried VM items",
+    planTitle: "Virtual-machine cleanup plan",
+    planHint: "Every selected item is re-read before it moves",
+    planLede:
+      "Selected VM bundles and disk images move to the {{trash}}. A running machine can keep open handles, so confirm that every selected machine is shut down first.",
+    noSelection: "Select a VM bundle or disk image to build a plan.",
+    planTotal: (bytes: string) => `Selected logical size: ${bytes}`,
+    planBlockers: {
+      notInInventory: (path: string) => `The selected VM item is no longer in the inventory: ${path}`,
+      whitelisted: (path: string) => `The selected VM item is protected by the whitelist: ${path}`
+    },
+    ackConfirm:
+      "I confirmed that every selected VM is shut down. I understand that its bundle or disk image moves to the {{trash}} and can be restored until it is emptied.",
+    execute: "Move selected to {{trash}}",
+    running: "Moving…",
+    resultTitle: "Virtual-machine result",
+    resultSummary: (trashed: number, bytes: string, failed: number) =>
+      `Moved ${trashed} VM items to the {{trash}} (${bytes}); ${failed} selected items were not moved.`,
+    columns: {
+      target: "Item",
+      detail: "Detail",
+      result: "Result",
+      size: "Size"
+    },
+    openTrash: "Open {{trash}}",
+    formats: {
+      utm: "UTM bundle",
+      vmwarevm: "VMware bundle",
+      pvm: "Parallels bundle",
+      vmbundle: "VM bundle",
+      qcow2: "QCOW2 disk",
+      vmdk: "VMDK disk",
+      vdi: "VDI disk",
+      vhdx: "VHDX disk",
+      vhd: "VHD disk",
+      hdd: "Virtual disk",
+      img: "Raw image",
+      raw: "Raw disk",
+      iso: "ISO image"
+    },
+    files: (count: string) => `${count} files`,
+    selectionRow: "Explicit selection only; no default cleanup",
+    empty: "No VM bundles or disk images were found at this level.",
+    footer:
+      "Selecting a format is not a safety verdict. A selected VM moves to the {{trash}} only after an explicit shutdown confirmation and a fresh metadata check.",
+    backToProject: "Back to project"
+  },
   welcome: {
-    lede: "Scan a repository, list every worktree and build artifact, and explain what can be deleted and what must stay.",
+    lede:
+      "Audit the disk your coding agents leave behind. Start with a repository: every worktree and build artifact is listed, with the evidence for what can be deleted and what must stay.",
     pathPlaceholder: "Absolute path, like {{path}}",
     chooseFolder: "Choose folder",
     chooseFolderTitle: "Open the system folder picker",
@@ -625,9 +938,9 @@ export const en = {
       reviewSub: "unproven ignored content / changed recently",
       unsafeLabel: "Must not delete",
       unsafeSub: "main worktree / dirty / locked / committed to the repository",
-      reclaimableLabel: "Estimated reclaimable",
+      reclaimableLabel: "Estimated logical size",
       reclaimableSub: (count: number, worktrees: number, artifacts: number) =>
-        `Selected ${count} items · Worktree ${worktrees} · artifacts ${artifacts}`
+        `Logical bytes for ${count} selected items · Worktree ${worktrees} · artifacts ${artifacts}`
     },
     warningTitle: "Scan incomplete · ",
     largestWorktrees: "Largest worktrees",
@@ -983,7 +1296,7 @@ export const en = {
       moveToTrashSub: (bundled: number) =>
         `plus ${bundled} ${bundled === 1 ? "item" : "items"} deleted with their worktree (not recoverable)`,
       reclaimable: "Estimated reclaimable",
-      reclaimableSub: "Measured at scan time.",
+      reclaimableSub: "Logical file sizes measured at scan time.",
       // The total omits items whose size could not be measured, so it is a lower
       // bound; the count keeps that visible instead of implying an exact figure.
       reclaimableSubUnknown: (n: number) =>
@@ -1105,7 +1418,7 @@ export const en = {
     title: "Result",
     successTitle: "Cleanup complete",
     successSummary: (worktrees: number, freed: string, artifacts: number, trash: string, clones: number) =>
-      `Removed ${worktrees} worktrees and freed ${freed} now. Moved ${artifacts} artifact directories to the {{trash}}; ${trash} is freed after it is emptied.${clones > 0 ? ` ${clones} ${clones === 1 ? "whole clone is" : "whole clones are"} in the {{trash}}.` : ""}`,
+      `Removed ${worktrees} worktrees; the measured logical size is ${freed}. Moved ${artifacts} artifact directories to the {{trash}}; emptying it can release up to ${trash} logical bytes.${clones > 0 ? ` ${clones} ${clones === 1 ? "whole clone is" : "whole clones are"} in the {{trash}}.` : ""}`,
     partialTitle: "Cleanup finished with skipped items",
     partialSummary: (
       worktrees: number,
@@ -1114,9 +1427,11 @@ export const en = {
       trash: string,
       failed: number
     ) =>
-      `Removed ${worktrees} worktrees and freed ${freed} now. Moved ${artifacts} artifact directories to the {{trash}}; ${trash} is freed after it is emptied. ${failed} selected items were not deleted; the table below says why.`,
+      `Removed ${worktrees} worktrees; the measured logical size is ${freed}. Moved ${artifacts} artifact directories to the {{trash}}; emptying it can release up to ${trash} logical bytes. ${failed} selected items were not deleted; the table below says why.`,
     totalAfterEmptying: (size: string) =>
-      `Total after emptying the {{trash}}: ${size}`,
+      `Logical total after emptying the {{trash}}: ${size}`,
+    logicalNote:
+      "Sizes are logical file bytes. APFS clone copies, hard links, compression, and deduplication can make the space actually released smaller.",
     topRemaining: "Largest items not deleted",
     topHandled: "Largest items handled",
     openTrash: "Open {{trash}}",
@@ -1133,15 +1448,15 @@ export const en = {
     openLog: "Open log",
     logFailedTitle: "The operation log could not be written",
     stats: {
-      freedNow: "Freed now",
-      freedNowSub: "worktrees permanently removed",
+      freedNow: "Removed (logical)",
+      freedNowSub: "worktrees permanently removed; actual free space may be lower",
       freedNowSubUnknown: (n: number) =>
-        `At least the measured sizes · ${n} worktrees had no measurable size`,
+        `At least the measured logical sizes · ${n} worktrees had no measurable size`,
       inTrash: "In {{trash}}",
       inTrashSub: (n: number) =>
-        n === 1 ? "1 artifact directory; freed after emptying" : `${n} artifact directories; freed after emptying`,
+        n === 1 ? "1 artifact directory; logical bytes after emptying" : `${n} artifact directories; logical bytes after emptying`,
       inTrashSubUnknown: (n: number) =>
-        `At least the measured sizes · ${n} artifact directories had no measurable size`,
+        `At least the measured logical sizes · ${n} artifact directories had no measurable size`,
       handled: "Handled",
       handledSub: (worktrees: number, artifacts: number, clones: number) =>
         `${worktrees} worktrees and ${artifacts} artifact directories${clones > 0 ? `, and ${clones} ${clones === 1 ? "clone" : "clones"}` : ""}`,

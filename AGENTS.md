@@ -21,14 +21,22 @@ when the language changes. `locale.test.ts` fails if a table's keys differ.
 - The UI is built with Vue 3.
 - The application host is Tauri 2.
 - Git parsing, state evaluation, and artifact scanning live in the pure Rust
-  crate `worktree-core`.
-- Core scanning must not depend on any single agent vendor's directory layout.
+  crate `worktree-core`. A new cleanup surface lives in its own module under that
+  crate.
+- The product covers generated data from development tools and coding agents, not
+  only Git worktrees, and its name and promotion stay **Worktree Cleaner**. Every
+  surface is separate: its own records, plan, re-check, executor, and tests; it
+  never enters `ProjectSnapshot` or another surface's plan.
+- Core scanning must not depend on any single agent vendor's or tool's directory
+  layout. A surface needs a standard marker, an official cache location, a native
+  tool API, or explicit user configuration as evidence.
 - Scanning is read-only by default.
 - Worktrees are removed through Git's worktree API (gix); never with a raw
   directory delete.
 - Artifact directories are removed through the macOS Trash or the Windows Recycle
-  Bin.
-- Never use permanent-delete commands to clean up a user's directories.
+  Bin. A tool-owned resource that cannot safely move through the Trash may use its
+  documented native deletion API only, and the plan must say the action is
+  permanent; never use a raw permanent-delete command on a user's directory.
 - Every deletion decision must be backed by a verifiable reason.
 - macOS and Windows behaviour are verified separately.
 - **Every Tauri command that does real work is `async`, and its body runs on
@@ -46,6 +54,7 @@ when the language changes. `locale.test.ts` fails if a table's keys differ.
 | a deletion guard | `crates/worktree-core/src/path.rs` | D10, product plan §6.4 |
 | the worktree verdict | `crates/worktree-core/src/worktree.rs` | D2, D3 |
 | the artifact verdict, or the recognised directory names | `crates/worktree-core/src/artifact.rs` | D7, D8 |
+| a new cleanup surface, or a change to one surface's evidence rule | its own module under `crates/worktree-core/src/`, the surface table and priority in `docs/PRODUCT_PLAN.md` §1.1–§1.4, and `src/types.ts` | D33 — separate records, plan, re-check and executor; no surface reads another's records and no vendor layout is assumed |
 | executing a plan | `crates/worktree-core/src/cleanup.rs` | D5, D6, D11, D14, D18 |
 | the audit log | `crates/worktree-core/src/log.rs` | D15 |
 | a disk-hygiene rule, the state it reports, or what it reads | `crates/worktree-core/src/hygiene.rs` **and** the rule table in `docs/DISK_HYGIENE.md`, in both languages | D24 — the audit is advisory and never reaches a deletion decision. The Rust test compiles the policy document in and fails when the rule list drifts |

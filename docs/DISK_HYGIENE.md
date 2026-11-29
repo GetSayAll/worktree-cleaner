@@ -12,6 +12,15 @@ removes everything it produced — no orphans, no second place to look.
 Applies to every repository on the machine and to every actor working in one, human
 or automated.
 
+The policy covers generated data produced by development tools and coding agents
+on a personal developer machine. It is not a general disk-cleanup policy: user
+documents, downloads, installers, arbitrary application support, and
+administrator-owned system data are outside it. Session histories, transcripts,
+memories, credentials, and evidence stores are not cache data, even when a tool
+keeps them next to a cache. Rules C1–C3 are machine-level and outside the
+per-repository audit; a separate surface may observe them only with its own
+evidence and executor.
+
 ---
 
 ## 1. Layout

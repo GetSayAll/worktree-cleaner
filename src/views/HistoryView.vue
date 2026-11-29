@@ -29,7 +29,9 @@ function actionLabel(action: string): string {
       "worktree-remove": messages.common.action.worktreeRemove,
       "trash-move": messages.common.action.trashMove,
       prune: messages.common.action.prune,
-      "clone-retire": messages.common.action.cloneRetire
+      "clone-retire": messages.common.action.cloneRetire,
+      "simulator-delete": messages.common.action.simulatorDelete,
+      "docker-remove": messages.common.action.dockerRemove
     }[action] ?? action
   );
 }

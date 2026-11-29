@@ -27,7 +27,9 @@ function actionLabel(action: string): string {
       "worktree-remove": messages.common.action.worktreeRemove,
       "trash-move": messages.common.action.trashMove,
       prune: messages.common.action.prune,
-      "clone-retire": messages.common.action.cloneRetire
+      "clone-retire": messages.common.action.cloneRetire,
+      "simulator-delete": messages.common.action.simulatorDelete,
+      "docker-remove": messages.common.action.dockerRemove
     }[action] ?? action
   );
 }
@@ -181,6 +183,7 @@ const logFailure = computed(() => {
             )
           }}
         </p>
+        <p class="result-hero__total faint tiny">{{ messages.result.logicalNote }}</p>
         <div v-if="topItems.length > 0" class="result-hero__top">
           <div class="result-hero__top-title">
             {{ showingRemaining ? messages.result.topRemaining : messages.result.topHandled }}
@@ -241,7 +244,7 @@ const logFailure = computed(() => {
               <td class="cell-target">
                 <div class="row-wrap">
                   <span class="mono">{{ displayPath(item.target, root) }}</span>
-                  <RevealPathButton v-if="item.result !== 'ok' && item.action !== 'prune'" :path="item.target" compact />
+                  <RevealPathButton v-if="item.result !== 'ok' && item.action !== 'prune' && item.action !== 'docker-remove'" :path="item.target" compact />
                 </div>
               </td>
               <td class="tiny faint cell-detail">{{ detailText(item.detail_code, item.detail_args, item.detail) }}</td>

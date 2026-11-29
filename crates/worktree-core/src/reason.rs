@@ -21,7 +21,8 @@ pub enum SafetyStatus {
 
 /// Decision reason code.
 ///
-/// The serialised strings (`wt.*` / `af.*`) are part of the external contract and may
+/// The serialised strings (`wt.*`, `af.*`, `sim.*`, `dk.*`, `cl.*`) are part of the
+/// external contract and may
 /// **only be added, never change meaning**: a semantic change must introduce a new
 /// reason code; old codes are marked deprecated but never reused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -146,6 +147,47 @@ pub enum ReasonCode {
     /// regenerable, so the reader must decide.
     #[serde(rename = "af.unknown_cache")]
     AfUnknownCache,
+    // ---- simulator runtimes and devices ----
+    /// An available runtime with no associated devices and no use within the idle
+    /// window. Apple can download it again.
+    #[serde(rename = "sim.rebuildable")]
+    SimRebuildable,
+    /// The runtime or device is not available to the simulator service.
+    #[serde(rename = "sim.unavailable")]
+    SimUnavailable,
+    /// An Apple-internal runtime, not a normal user cleanup candidate.
+    #[serde(rename = "sim.internal")]
+    SimInternal,
+    /// A booted device, or a runtime with a booted device, is in use.
+    #[serde(rename = "sim.in_use")]
+    SimInUse,
+    /// A runtime still has devices; removing it would leave their data unusable.
+    #[serde(rename = "sim.devices_present")]
+    SimDevicesPresent,
+    /// A simulator device may hold local app state that is not in a repository.
+    #[serde(rename = "sim.device_data")]
+    SimDeviceData,
+    /// The runtime or device was used within the idle window.
+    #[serde(rename = "sim.recent_activity")]
+    SimRecentActivity,
+    /// No last-used time could be read, so idleness cannot be established.
+    #[serde(rename = "sim.unknown_age")]
+    SimUnknownAge,
+    /// The runtime bundle or device data directory matches a whitelist rule.
+    #[serde(rename = "sim.whitelisted")]
+    SimWhitelisted,
+    /// The simulator inventory or a size measurement could not be completed.
+    #[serde(rename = "sim.cannot_verify")]
+    SimCannotVerify,
+    // ---- Docker containers ----
+    /// The container is stopped. Its writable layer can hold data that is not in
+    /// an image or a repository.
+    #[serde(rename = "dk.stopped")]
+    DkStopped,
+    /// The container is running, paused, or restarting. Docker must not remove it
+    /// from this surface.
+    #[serde(rename = "dk.running")]
+    DkRunning,
     // ---- clone retirement ----
     /// The whole clone is ready to move to the system Trash: the main worktree is
     /// clean and every linked worktree is Safe. This is not a worktree verdict.
@@ -169,7 +211,7 @@ pub enum ReasonCode {
 impl ReasonCode {
     /// All reason codes. Used by the contract-drift test (the serialised value must
     /// match [`Self::as_str`]).
-    pub const ALL: [ReasonCode; 38] = [
+    pub const ALL: [ReasonCode; 50] = [
         ReasonCode::WtMain,
         ReasonCode::WtLocked,
         ReasonCode::WtDirty,
@@ -204,6 +246,18 @@ impl ReasonCode {
         ReasonCode::AfGitIgnored,
         ReasonCode::AfRebuildable,
         ReasonCode::AfUnknownCache,
+        ReasonCode::SimRebuildable,
+        ReasonCode::SimUnavailable,
+        ReasonCode::SimInternal,
+        ReasonCode::SimInUse,
+        ReasonCode::SimDevicesPresent,
+        ReasonCode::SimDeviceData,
+        ReasonCode::SimRecentActivity,
+        ReasonCode::SimUnknownAge,
+        ReasonCode::SimWhitelisted,
+        ReasonCode::SimCannotVerify,
+        ReasonCode::DkStopped,
+        ReasonCode::DkRunning,
         ReasonCode::CloneEligible,
         ReasonCode::CloneNotReady,
         ReasonCode::CloneStash,
@@ -247,6 +301,18 @@ impl ReasonCode {
             ReasonCode::AfGitIgnored => "af.git_ignored",
             ReasonCode::AfRebuildable => "af.rebuildable",
             ReasonCode::AfUnknownCache => "af.unknown_cache",
+            ReasonCode::SimRebuildable => "sim.rebuildable",
+            ReasonCode::SimUnavailable => "sim.unavailable",
+            ReasonCode::SimInternal => "sim.internal",
+            ReasonCode::SimInUse => "sim.in_use",
+            ReasonCode::SimDevicesPresent => "sim.devices_present",
+            ReasonCode::SimDeviceData => "sim.device_data",
+            ReasonCode::SimRecentActivity => "sim.recent_activity",
+            ReasonCode::SimUnknownAge => "sim.unknown_age",
+            ReasonCode::SimWhitelisted => "sim.whitelisted",
+            ReasonCode::SimCannotVerify => "sim.cannot_verify",
+            ReasonCode::DkStopped => "dk.stopped",
+            ReasonCode::DkRunning => "dk.running",
             ReasonCode::CloneEligible => "cl.eligible",
             ReasonCode::CloneNotReady => "cl.not_ready",
             ReasonCode::CloneStash => "cl.stash",
@@ -477,11 +543,15 @@ mod tests {
             );
             let s = code.as_str();
             assert!(
-                s.starts_with("wt.") || s.starts_with("af.") || s.starts_with("cl."),
-                "reason code must carry a wt. / af. / cl. prefix: {s}"
+                s.starts_with("wt.")
+                    || s.starts_with("af.")
+                    || s.starts_with("cl.")
+                    || s.starts_with("sim.")
+                    || s.starts_with("dk."),
+                "reason code must carry a known prefix: {s}"
             );
         }
-        assert_eq!(ReasonCode::ALL.len(), 38);
+        assert_eq!(ReasonCode::ALL.len(), 50);
     }
 
     #[test]

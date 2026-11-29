@@ -4,8 +4,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   CACHE_SCHEMA_VERSION,
+  CONTAINER_SCHEMA_VERSION,
   GENERATED_CACHE_SCHEMA_VERSION,
+  SIMULATOR_SCHEMA_VERSION,
   SNAPSHOT_SCHEMA_VERSION,
+  TOOL_DATA_SCHEMA_VERSION,
+  VIRTUAL_MACHINE_SCHEMA_VERSION,
   WORKSPACE_SCHEMA_VERSION
 } from "./types";
 import { hygieneRuleKey } from "./format";
@@ -66,15 +70,69 @@ describe("source tree rules", () => {
       fileURLToPath(new URL("../crates/worktree-core/src/cache.rs", import.meta.url)),
       "utf8"
     );
+    const simulator = readFileSync(
+      fileURLToPath(new URL("../crates/worktree-core/src/simulator.rs", import.meta.url)),
+      "utf8"
+    );
+    const toolData = readFileSync(
+      fileURLToPath(new URL("../crates/worktree-core/src/tool_data.rs", import.meta.url)),
+      "utf8"
+    );
+    const container = readFileSync(
+      fileURLToPath(new URL("../crates/worktree-core/src/container.rs", import.meta.url)),
+      "utf8"
+    );
+    const virtualMachine = readFileSync(
+      fileURLToPath(new URL("../crates/worktree-core/src/virtual_machine.rs", import.meta.url)),
+      "utf8"
+    );
     const workspaceVersion = lib.match(/pub const WORKSPACE_SCHEMA_VERSION: u32 = (\d+);/);
     const cacheVersion = cache.match(/pub const CACHE_SCHEMA_VERSION: u32 = (\d+);/);
     const generatedVersion = cache.match(/pub const GENERATED_CACHE_SCHEMA_VERSION: u32 = (\d+);/);
+    const simulatorVersion = simulator.match(/pub const SIMULATOR_SCHEMA_VERSION: u32 = (\d+);/);
+    const toolDataVersion = toolData.match(/pub const TOOL_DATA_SCHEMA_VERSION: u32 = (\d+);/);
+    const containerVersion = container.match(/pub const CONTAINER_SCHEMA_VERSION: u32 = (\d+);/);
+    const virtualMachineVersion = virtualMachine.match(/pub const VM_SCHEMA_VERSION: u32 = (\d+);/);
     expect(workspaceVersion, "WORKSPACE_SCHEMA_VERSION not found").not.toBeNull();
     expect(cacheVersion, "CACHE_SCHEMA_VERSION not found").not.toBeNull();
     expect(generatedVersion, "GENERATED_CACHE_SCHEMA_VERSION not found").not.toBeNull();
+    expect(simulatorVersion, "SIMULATOR_SCHEMA_VERSION not found").not.toBeNull();
+    expect(toolDataVersion, "TOOL_DATA_SCHEMA_VERSION not found").not.toBeNull();
+    expect(containerVersion, "CONTAINER_SCHEMA_VERSION not found").not.toBeNull();
+    expect(virtualMachineVersion, "VM_SCHEMA_VERSION not found").not.toBeNull();
     expect(Number(workspaceVersion?.[1])).toBe(WORKSPACE_SCHEMA_VERSION);
     expect(Number(cacheVersion?.[1])).toBe(CACHE_SCHEMA_VERSION);
     expect(Number(generatedVersion?.[1])).toBe(GENERATED_CACHE_SCHEMA_VERSION);
+    expect(Number(simulatorVersion?.[1])).toBe(SIMULATOR_SCHEMA_VERSION);
+    expect(Number(toolDataVersion?.[1])).toBe(TOOL_DATA_SCHEMA_VERSION);
+    expect(Number(containerVersion?.[1])).toBe(CONTAINER_SCHEMA_VERSION);
+    expect(Number(virtualMachineVersion?.[1])).toBe(VIRTUAL_MACHINE_SCHEMA_VERSION);
+  });
+
+  it("registers an execute command for every new cleanup surface", () => {
+    // D33's boundary is not only a flag in `surface.rs`: every cleanup surface
+    // must have its own registered command, while an inventory without a cleanup
+    // path must not acquire one by accident. The handler list is the authority
+    // Tauri actually uses.
+    const host = readFileSync(
+      fileURLToPath(new URL("../src-tauri/src/lib.rs", import.meta.url)),
+      "utf8"
+    );
+    const handler = host.match(/tauri::generate_handler!\[([\s\S]*?)\]/);
+    expect(handler, "the Tauri handler list was not found").not.toBeNull();
+    const commands = handler![1].split(",").map((name) => name.trim());
+    for (const command of [
+      "scan_simulators",
+      "execute_simulator_plan",
+      "scan_tool_data",
+      "execute_tool_data_plan",
+      "scan_containers",
+      "execute_container_plan",
+      "scan_virtual_machines",
+      "execute_virtual_machine_plan"
+    ]) {
+      expect(commands, `${command} is not registered`).toContain(command);
+    }
   });
 
   it("agrees with the Rust core on the snapshot schema version", () => {
@@ -125,7 +183,11 @@ describe("the Rust-to-TypeScript field contract", () => {
     "cleanup.rs": readFileSync(join(coreDir, "cleanup.rs"), "utf8"),
     "reason.rs": readFileSync(join(coreDir, "reason.rs"), "utf8"),
     "hygiene.rs": readFileSync(join(coreDir, "hygiene.rs"), "utf8"),
-    "cache.rs": readFileSync(join(coreDir, "cache.rs"), "utf8")
+    "cache.rs": readFileSync(join(coreDir, "cache.rs"), "utf8"),
+    "simulator.rs": readFileSync(join(coreDir, "simulator.rs"), "utf8"),
+    "tool_data.rs": readFileSync(join(coreDir, "tool_data.rs"), "utf8"),
+    "container.rs": readFileSync(join(coreDir, "container.rs"), "utf8"),
+    "virtual_machine.rs": readFileSync(join(coreDir, "virtual_machine.rs"), "utf8")
   };
 
   const structs: Array<[string, keyof typeof core]> = [
@@ -135,6 +197,23 @@ describe("the Rust-to-TypeScript field contract", () => {
     ["WorkspaceSnapshot", "lib.rs"],
     ["CacheSnapshot", "cache.rs"],
     ["GeneratedCacheSnapshot", "cache.rs"],
+    ["SimulatorSnapshot", "simulator.rs"],
+    ["SimulatorRecord", "simulator.rs"],
+    ["SimulatorDeletion", "simulator.rs"],
+    ["SimulatorPlan", "simulator.rs"],
+    ["ToolDataSnapshot", "tool_data.rs"],
+    ["ToolDataRecord", "tool_data.rs"],
+    ["ToolDataDeletion", "tool_data.rs"],
+    ["ToolDataPlan", "tool_data.rs"],
+    ["ContainerSnapshot", "container.rs"],
+    ["ContainerRow", "container.rs"],
+    ["ContainerRecord", "container.rs"],
+    ["ContainerDeletion", "container.rs"],
+    ["ContainerPlan", "container.rs"],
+    ["VirtualMachineSnapshot", "virtual_machine.rs"],
+    ["VirtualMachineRecord", "virtual_machine.rs"],
+    ["VirtualMachineDeletion", "virtual_machine.rs"],
+    ["VirtualMachinePlan", "virtual_machine.rs"],
     ["WorktreeRecord", "lib.rs"],
     ["ArtifactRecord", "lib.rs"],
     ["CleanupPlan", "lib.rs"],
@@ -167,7 +246,7 @@ describe("the Rust-to-TypeScript field contract", () => {
   it("keeps the reason-code list in step", () => {
     // Rust writes each code twice — once in `ALL`, once in `as_str` — and the string
     // form is the one the front end sees, so it is the one to compare.
-    const rustCodes = [...core["reason.rs"].matchAll(/=> "((?:wt|af|cl)\.[a-z_]+)"/g)].map(
+    const rustCodes = [...core["reason.rs"].matchAll(/=> "((?:wt|af|cl|sim|dk)\.[a-z_]+)"/g)].map(
       (match) => match[1]
     );
     const block = types.match(/export type ReasonCode =([\s\S]*?);/);
@@ -182,7 +261,7 @@ describe("the Rust-to-TypeScript field contract", () => {
     // A code with no entry falls back to the core's English sentence, and the
     // fallback is silent — nothing fails, the reader just gets English on a
     // Chinese screen. So the check is on the table's keys, in both locales.
-    const rustCodes = [...core["reason.rs"].matchAll(/=> "((?:wt|af|cl)\.[a-z_]+)"/g)].map(
+    const rustCodes = [...core["reason.rs"].matchAll(/=> "((?:wt|af|cl|sim|dk)\.[a-z_]+)"/g)].map(
       (match) => match[1]
     );
     const tableCodes = (table: typeof en): string[] =>
@@ -201,7 +280,7 @@ describe("the Rust-to-TypeScript field contract", () => {
     // the field names `detail.fields` knows, which the `changed` codes quote.
     const lib = readFileSync(join(coreDir, "lib.rs"), "utf8");
     const rustCodes = [
-      ...lib.matchAll(/#\[serde\(rename = "((?:worktree|artifact|prunable|precondition|bundled|clone)[a-z_.]*)"\)\]/g)
+      ...lib.matchAll(/#\[serde\(rename = "((?:worktree|artifact|prunable|precondition|bundled|clone|simulator|tool_data|virtual_machine|docker)[a-z_.]*)"\)\]/g)
     ].map((match) => match[1]);
 
     const block = types.match(/export type DetailCode =([\s\S]*?);/);

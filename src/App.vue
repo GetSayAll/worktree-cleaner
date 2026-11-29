@@ -22,6 +22,11 @@ import {
   workspaceSnapshot,
   buildCacheSnapshot,
   selectedBuildCaches,
+  simulatorSnapshot,
+  selectedSimulators,
+  toolDataSnapshot,
+  containerSnapshot,
+  virtualMachineSnapshot,
   type ViewKey
 } from "./state";
 import { homePath } from "./format";
@@ -37,6 +42,10 @@ import WorktreesView from "./views/WorktreesView.vue";
 import ArtifactsView from "./views/ArtifactsView.vue";
 import CacheView from "./views/CacheView.vue";
 import BuildCachesView from "./views/BuildCachesView.vue";
+import SimulatorView from "./views/SimulatorView.vue";
+import ToolDataView from "./views/ToolDataView.vue";
+import ContainerView from "./views/ContainerView.vue";
+import VirtualMachineView from "./views/VirtualMachineView.vue";
 import HygieneView from "./views/HygieneView.vue";
 import CleanupPlanView from "./views/CleanupPlanView.vue";
 import RetireCloneView from "./views/RetireCloneView.vue";
@@ -53,6 +62,10 @@ const VIEWS = {
   artifacts: ArtifactsView,
   caches: CacheView,
   buildCaches: BuildCachesView,
+  simulators: SimulatorView,
+  toolData: ToolDataView,
+  containers: ContainerView,
+  virtualMachines: VirtualMachineView,
   hygiene: HygieneView,
   plan: CleanupPlanView,
   retire: RetireCloneView,
@@ -73,6 +86,10 @@ const NAV: Array<{ key: ViewKey; label: keyof Messages["nav"] }> = [
   { key: "artifacts", label: "artifacts" },
   { key: "caches", label: "caches" },
   { key: "buildCaches", label: "buildCaches" },
+  { key: "simulators", label: "simulators" },
+  { key: "toolData", label: "toolData" },
+  { key: "containers", label: "containers" },
+  { key: "virtualMachines", label: "virtualMachines" },
   { key: "hygiene", label: "hygiene" },
   { key: "plan", label: "plan" },
   { key: "result", label: "result" },
@@ -118,6 +135,16 @@ function navCount(key: ViewKey): string {
       ).length;
       return visible > 0 ? `${visible}` : "";
     }
+    case "simulators": {
+      const count = simulatorSnapshot.value?.records.length ?? 0;
+      return count > 0 ? `${count}` : selectedSimulators.value.length > 0 ? `${selectedSimulators.value.length}` : "";
+    }
+    case "toolData":
+      return `${toolDataSnapshot.value?.records.length ?? ""}`;
+    case "containers":
+      return `${containerSnapshot.value?.rows.length ?? ""}`;
+    case "virtualMachines":
+      return `${virtualMachineSnapshot.value?.records.length ?? ""}`;
     case "hygiene": {
       // What is broken, not what was checked: a page whose badge counted 22
       // compliant rules would say nothing a reader needs.
@@ -194,6 +221,22 @@ function rescan() {
         <template v-if="view === 'caches'">
           <span class="topbar__path">{{ messages.caches.title }}</span>
           <span class="faint tiny">{{ messages.caches.inventoryHint }}</span>
+        </template>
+        <template v-else-if="view === 'simulators'">
+          <span class="topbar__path">{{ messages.simulators.title }}</span>
+          <span class="faint tiny">{{ messages.simulators.inventoryHint }}</span>
+        </template>
+        <template v-else-if="view === 'toolData'">
+          <span class="topbar__path">{{ messages.toolData.title }}</span>
+          <span class="faint tiny">{{ messages.toolData.inventoryHint }}</span>
+        </template>
+        <template v-else-if="view === 'containers'">
+          <span class="topbar__path">{{ messages.containers.title }}</span>
+          <span class="faint tiny">{{ messages.containers.inventoryHint }}</span>
+        </template>
+        <template v-else-if="view === 'virtualMachines'">
+          <span class="topbar__path">{{ messages.virtualMachines.title }}</span>
+          <span class="faint tiny">{{ messages.virtualMachines.inventoryHint }}</span>
         </template>
         <template v-else-if="projectPath">
           <span class="topbar__path" :title="projectPath">{{ homePath(projectPath) }}</span>

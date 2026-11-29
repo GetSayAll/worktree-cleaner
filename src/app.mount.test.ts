@@ -521,7 +521,7 @@ describe("the app shell", () => {
     expect(hero?.classList.contains("result-hero--success")).toBe(true);
     expect(hero?.textContent).toContain("Cleanup complete");
     expect(hero?.textContent).toContain("Largest items handled");
-    expect(host.textContent).toContain("Freed now");
+    expect(host.textContent).toContain(messages.result.stats.freedNow);
     // The word is the host's: "Trash" on macOS, "Recycle Bin" on Windows. The
     // table holds the resolved one, so this assertion is true on both.
     expect(host.textContent).toContain(messages.result.stats.inTrash);

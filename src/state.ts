@@ -2,6 +2,8 @@ import { computed, reactive, ref, watch } from "vue";
 import type {
   ArtifactRecord,
   CleanupPlan,
+  ContainerPlan,
+  ContainerSnapshot,
   ExecutionOutcome,
   HistoryEntry,
   CacheSnapshot,
@@ -12,7 +14,13 @@ import type {
   ScanFailure,
   ScanOptions,
   Settings,
+  SimulatorPlan,
+  SimulatorSnapshot,
+  ToolDataPlan,
+  ToolDataSnapshot,
   TrashMoveItem,
+  VirtualMachinePlan,
+  VirtualMachineSnapshot,
   WorkspaceSnapshot,
   WorktreeRecord,
   WorktreeRemovalItem
@@ -37,11 +45,19 @@ import {
   readActivity,
   readHistory,
   scanCaches,
+  scanContainers,
   scanGeneratedCaches,
+  scanSimulators,
+  scanToolData,
+  scanVirtualMachines,
   scanProject,
   scanWorkspace,
   executeCachePlan,
   executeGeneratedCachePlan,
+  executeSimulatorPlan,
+  executeToolDataPlan,
+  executeVirtualMachinePlan,
+  executeContainerPlan,
   retireClone
 } from "./platform";
 import {
@@ -49,7 +65,11 @@ import {
   mockCacheSnapshot,
   mockGeneratedCacheSnapshot,
   mockHistory,
+  mockSimulatorSnapshot,
+  mockContainerSnapshot,
   mockSnapshot,
+  mockToolDataSnapshot,
+  mockVirtualMachineSnapshot,
   mockWorkspaceSnapshot,
   scanTrace
 } from "./mock/snapshot";
@@ -61,6 +81,10 @@ export type ViewKey =
   | "workspace"
   | "caches"
   | "buildCaches"
+  | "simulators"
+  | "toolData"
+  | "containers"
+  | "virtualMachines"
   | "overview"
   | "worktrees"
   | "artifacts"
@@ -248,6 +272,65 @@ export const cacheResultSummary = ref({
 });
 export const cacheAcknowledged = ref(false);
 export const cacheSample = ref(false);
+
+/** Simulators are a native macOS surface: separate snapshot, plan, and result. */
+export const simulatorSnapshot = ref<SimulatorSnapshot | null>(null);
+export const selectedSimulators = ref<string[]>([]);
+export const simulatorScanning = ref(false);
+export const simulatorError = ref(false);
+export const simulatorAcknowledged = ref(false);
+export const simulatorSample = ref(false);
+export const simulatorLastResult = ref<ResultEntry[]>([]);
+export const simulatorResultSummary = ref({
+  deleted: 0,
+  bytes: 0,
+  unknown: 0,
+  failed: 0
+});
+
+/** Tool data cleanup is limited to Safe directories with a valid CACHEDIR.TAG. */
+export const toolDataRoot = ref("");
+export const toolDataSnapshot = ref<ToolDataSnapshot | null>(null);
+export const toolDataScanning = ref(false);
+export const toolDataError = ref(false);
+export const toolDataSample = ref(false);
+export const selectedToolData = ref<string[]>([]);
+export const toolDataLastResult = ref<ResultEntry[]>([]);
+export const toolDataResultSummary = ref({
+  trashed: 0,
+  bytes: 0,
+  unknown: 0,
+  failed: 0
+});
+
+/** Docker containers use an object-level native removal; aggregate rows stay read-only. */
+export const containerSnapshot = ref<ContainerSnapshot | null>(null);
+export const containerScanning = ref(false);
+export const containerError = ref(false);
+export const containerSample = ref(false);
+export const selectedContainers = ref<string[]>([]);
+export const containerAcknowledged = ref(false);
+export const containerLastResult = ref<ResultEntry[]>([]);
+export const containerResultSummary = ref({
+  removed: 0,
+  failed: 0
+});
+
+/** Virtual machines require an exact selection and an explicit shutdown check. */
+export const virtualMachineRoot = ref("");
+export const virtualMachineSnapshot = ref<VirtualMachineSnapshot | null>(null);
+export const virtualMachineScanning = ref(false);
+export const virtualMachineError = ref(false);
+export const virtualMachineSample = ref(false);
+export const selectedVirtualMachines = ref<string[]>([]);
+export const virtualMachineAcknowledged = ref(false);
+export const virtualMachineLastResult = ref<ResultEntry[]>([]);
+export const virtualMachineResultSummary = ref({
+  trashed: 0,
+  bytes: 0,
+  unknown: 0,
+  failed: 0
+});
 export const acknowledged = ref(false);
 export const confirmText = ref("");
 
@@ -263,6 +346,10 @@ let recordedPlan = "";
 /** A scan that is superseded by a newer run must not finish the newer one. */
 let scanRun = 0;
 let buildCacheRun = 0;
+let simulatorRun = 0;
+let toolDataRun = 0;
+let containerRun = 0;
+let virtualMachineRun = 0;
 /** The workspace-wide scan has its own generation, so cancelling one never revives it. */
 let workspaceScanRun = 0;
 
@@ -1047,6 +1134,24 @@ export function goTo(next: ViewKey) {
     buildCacheSample.value = true;
     applyBuildCacheDefaultSelection();
   }
+  if (next === "simulators" && !isDesktop() && simulatorSnapshot.value === null) {
+    simulatorSnapshot.value = mockSimulatorSnapshot;
+    simulatorSample.value = true;
+  }
+  if (next === "toolData" && !isDesktop() && toolDataSnapshot.value === null) {
+    toolDataRoot.value = mockToolDataSnapshot.root;
+    toolDataSnapshot.value = mockToolDataSnapshot;
+    toolDataSample.value = true;
+  }
+  if (next === "containers" && !isDesktop() && containerSnapshot.value === null) {
+    containerSnapshot.value = mockContainerSnapshot;
+    containerSample.value = true;
+  }
+  if (next === "virtualMachines" && !isDesktop() && virtualMachineSnapshot.value === null) {
+    virtualMachineRoot.value = mockVirtualMachineSnapshot.root;
+    virtualMachineSnapshot.value = mockVirtualMachineSnapshot;
+    virtualMachineSample.value = true;
+  }
   if (next === "history") void refreshHistory();
   if (next === "plan") recordPlanGenerated();
   view.value = next;
@@ -1054,6 +1159,14 @@ export function goTo(next: ViewKey) {
 
 export function canOpen(key: ViewKey): boolean {
   if (key === "welcome" || key === "settings" || key === "caches" || key === "buildCaches") return true;
+  if (
+    key === "simulators" ||
+    key === "toolData" ||
+    key === "containers" ||
+    key === "virtualMachines"
+  ) {
+    return true;
+  }
   if (key === "workspace") return workspaceSnapshot.value !== null || !isDesktop();
   if (key === "retire") return snapshot.value?.clone_retirement.eligible === true;
   if (key === "result") return lastResult.value.length > 0;
@@ -1513,6 +1626,657 @@ export function applyBuildCacheDefaultSelection() {
     .map((record) => record.path);
   buildCacheAcknowledged.value = false;
   acknowledged.value = false;
+}
+
+/**
+ * The selected simulator rows.
+ *
+ * The page starts with no selection: native simulator deletion is permanent, so
+ * there is no "Safe is checked by default" rule here.
+ */
+export const simulatorSelectedSummary = computed(() => {
+  const records = (simulatorSnapshot.value?.records ?? []).filter((record) =>
+    selectedSimulators.value.includes(record.identifier)
+  );
+  return {
+    count: records.length,
+    bytes: records.reduce((sum, record) => sum + (record.size_bytes ?? 0), 0),
+    unknown: records.filter((record) => record.size_bytes === null).length
+  };
+});
+
+/** The simulator plan, built from the current inventory and explicit selection. */
+export const simulatorPlan = computed<SimulatorPlan>(() => {
+  const empty: SimulatorPlan = {
+    deletions: [],
+    total_bytes: 0,
+    total_bytes_unknown: 0,
+    blockers: [],
+    ack_reasons: [],
+    permanent: true
+  };
+  const records = simulatorSnapshot.value?.records ?? [];
+  if (records.length === 0) return empty;
+  const selected = records.filter(
+    (record) =>
+      selectedSimulators.value.includes(record.identifier) &&
+      record.safety.status !== "Unsafe" &&
+      !settings.whitelist_paths.some((rule) => pathMatchesRule(record.path, rule))
+  );
+  if (selected.length === 0) return empty;
+  const deletions = selected
+    .map((record) => ({
+      kind: record.kind,
+      identifier: record.identifier,
+      name: record.name,
+      platform: record.platform,
+      version: record.version,
+      state: record.state,
+      path: record.path,
+      size_bytes: record.size_bytes,
+      last_used_at: record.last_used_at,
+      associated_devices: record.associated_devices,
+      safety_status: record.safety.status
+    }))
+    .sort(
+      (a, b) =>
+        compareSizeNullsLast(a.size_bytes, b.size_bytes) || a.name.localeCompare(b.name)
+    );
+  const total_bytes = deletions.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+  const total_bytes_unknown = deletions.filter((item) => item.size_bytes === null).length;
+  return {
+    deletions,
+    total_bytes,
+    total_bytes_unknown,
+    blockers: [],
+    ack_reasons: ["permanent"],
+    permanent: true
+  };
+});
+
+export function toggleSimulator(identifier: string) {
+  const record = simulatorSnapshot.value?.records.find(
+    (item) => item.identifier === identifier
+  );
+  if (!record || record.safety.status === "Unsafe") return;
+  selectedSimulators.value = selectedSimulators.value.includes(identifier)
+    ? selectedSimulators.value.filter((item) => item !== identifier)
+    : [...selectedSimulators.value, identifier];
+  simulatorAcknowledged.value = false;
+}
+
+/** Inventories simulator runtimes and devices. It never deletes anything. */
+export async function startSimulatorScan() {
+  if (simulatorScanning.value || executing.value) return;
+  const runId = ++simulatorRun;
+  simulatorScanning.value = true;
+  simulatorError.value = false;
+  simulatorLastResult.value = [];
+  simulatorResultSummary.value = { deleted: 0, bytes: 0, unknown: 0, failed: 0 };
+  selectedSimulators.value = [];
+  simulatorAcknowledged.value = false;
+  if (!isDesktop()) {
+    simulatorSnapshot.value = mockSimulatorSnapshot;
+    simulatorSample.value = true;
+    simulatorScanning.value = false;
+    return;
+  }
+  try {
+    const result = await scanSimulators({
+      per_dir_timeout_ms: settings.per_dir_timeout_sec * 1000,
+      whitelist: settings.whitelist_paths
+    });
+    if (runId !== simulatorRun) return;
+    simulatorSnapshot.value = result;
+    simulatorSample.value = false;
+  } catch {
+    if (runId !== simulatorRun) return;
+    simulatorSnapshot.value = null;
+    simulatorError.value = true;
+  } finally {
+    if (runId === simulatorRun) simulatorScanning.value = false;
+  }
+}
+
+/** Runs a confirmed simulator plan through the core's native executor. */
+export async function executeSimulatorCleanup() {
+  const plan = simulatorPlan.value;
+  const current = simulatorSnapshot.value;
+  if (
+    !current ||
+    executing.value ||
+    plan.deletions.length === 0 ||
+    plan.blockers.length > 0 ||
+    !simulatorAcknowledged.value
+  ) {
+    return;
+  }
+  executing.value = true;
+  executeError.value = null;
+  logError.value = null;
+  try {
+    const outcome = await executeSimulatorPlan(plan, current, {
+      recent_activity_days: settings.active_days,
+      untracked_as_unsafe: settings.untracked_is_unsafe,
+      whitelist: settings.whitelist_paths,
+      per_dir_timeout_ms: settings.per_dir_timeout_sec * 1000,
+      git_timeout_ms: 10_000,
+      log_path: await logPath()
+    });
+    simulatorLastResult.value = outcome.entries;
+    simulatorResultSummary.value = {
+      deleted: outcome.entries.filter((entry) => entry.result === "ok").length,
+      bytes: outcome.entries
+        .filter((entry) => entry.result === "ok")
+        .reduce((sum, entry) => sum + (entry.size_bytes ?? 0), 0),
+      unknown: outcome.entries.filter(
+        (entry) => entry.result === "ok" && entry.size_bytes === null
+      ).length,
+      failed: outcome.entries.filter((entry) => entry.result !== "ok").length
+    };
+    logError.value = outcome.log_error;
+    simulatorAcknowledged.value = false;
+    selectedSimulators.value = [];
+    simulatorSnapshot.value = {
+      ...current,
+      records: current.records.filter(
+        (record) => !outcome.entries.some(
+          (entry) => entry.result === "ok" && entry.target === `${record.name} (${record.identifier})`
+        )
+      )
+    };
+  } catch {
+    executeError.value = "failed";
+  } finally {
+    executing.value = false;
+  }
+}
+
+export const virtualMachineSelectedSummary = computed(() => {
+  const records = (virtualMachineSnapshot.value?.records ?? []).filter((record) =>
+    selectedVirtualMachines.value.includes(record.path)
+  );
+  return {
+    count: records.length,
+    bytes: records.reduce((sum, record) => sum + (record.size_bytes ?? 0), 0),
+    unknown: records.filter((record) => record.size_bytes === null).length
+  };
+});
+
+export const virtualMachinePlan = computed<VirtualMachinePlan>(() => {
+  const empty: VirtualMachinePlan = {
+    deletions: [],
+    total_bytes: 0,
+    total_bytes_unknown: 0,
+    blockers: [],
+    ack_reasons: []
+  };
+  const records = virtualMachineSnapshot.value?.records ?? [];
+  const blockedPaths = selectedVirtualMachines.value.filter((path) => {
+    const record = records.find((item) => item.path === path);
+    return (
+      record !== undefined &&
+      settings.whitelist_paths.some((rule) => pathMatchesRule(record.path, rule))
+    );
+  });
+  const deletions = records
+    .filter(
+      (record) =>
+        selectedVirtualMachines.value.includes(record.path) &&
+        !blockedPaths.includes(record.path)
+    )
+    .map((record) => ({
+      path: record.path,
+      name: record.name,
+      kind: record.kind,
+      format: record.format,
+      size_bytes: record.size_bytes,
+      file_count: record.file_count,
+      last_updated_at: record.last_updated_at
+    }));
+  const blockers = selectedVirtualMachines.value
+    .filter((path) => !deletions.some((item) => item.path === path))
+    .map((path) =>
+      blockedPaths.includes(path)
+        ? messages.virtualMachines.planBlockers.whitelisted(path)
+        : messages.virtualMachines.planBlockers.notInInventory(path)
+    );
+  const total_bytes = deletions.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+  const total_bytes_unknown = deletions.filter((item) => item.size_bytes === null).length;
+  return {
+    deletions,
+    total_bytes,
+    total_bytes_unknown,
+    blockers,
+    ack_reasons: deletions.length > 0 ? ["shutdown_not_verified"] : []
+  };
+});
+
+export function toggleVirtualMachine(path: string) {
+  const record = virtualMachineSnapshot.value?.records.find((item) => item.path === path);
+  if (
+    !record ||
+    settings.whitelist_paths.some((rule) => pathMatchesRule(record.path, rule))
+  ) {
+    return;
+  }
+  selectedVirtualMachines.value = selectedVirtualMachines.value.includes(path)
+    ? selectedVirtualMachines.value.filter((item) => item !== path)
+    : [...selectedVirtualMachines.value, path];
+  virtualMachineAcknowledged.value = false;
+}
+
+export function toggleGroupVirtualMachines(paths: string[], select: boolean) {
+  const available = new Set((virtualMachineSnapshot.value?.records ?? []).map((record) => record.path));
+  const set = new Set(selectedVirtualMachines.value);
+  for (const path of paths) {
+    if (!available.has(path)) continue;
+    const record = virtualMachineSnapshot.value?.records.find((item) => item.path === path);
+    if (record && settings.whitelist_paths.some((rule) => pathMatchesRule(record.path, rule))) {
+      continue;
+    }
+    if (select) set.add(path);
+    else set.delete(path);
+  }
+  selectedVirtualMachines.value = [...set];
+  virtualMachineAcknowledged.value = false;
+}
+
+/** Inventories one user-selected VM folder. */
+export async function startVirtualMachineScan(root: string) {
+  if (virtualMachineScanning.value || executing.value) return;
+  const target = root.trim();
+  if (!target) {
+    virtualMachineSnapshot.value = null;
+    virtualMachineError.value = false;
+    selectedVirtualMachines.value = [];
+    virtualMachineAcknowledged.value = false;
+    virtualMachineLastResult.value = [];
+    virtualMachineResultSummary.value = { trashed: 0, bytes: 0, unknown: 0, failed: 0 };
+    return;
+  }
+  const runId = ++virtualMachineRun;
+  virtualMachineScanning.value = true;
+  virtualMachineError.value = false;
+  selectedVirtualMachines.value = [];
+  virtualMachineAcknowledged.value = false;
+  virtualMachineLastResult.value = [];
+  virtualMachineResultSummary.value = { trashed: 0, bytes: 0, unknown: 0, failed: 0 };
+  if (!isDesktop()) {
+    virtualMachineRoot.value = mockVirtualMachineSnapshot.root;
+    virtualMachineSnapshot.value = mockVirtualMachineSnapshot;
+    virtualMachineSample.value = true;
+    virtualMachineScanning.value = false;
+    return;
+  }
+  try {
+    const result = await scanVirtualMachines(target, {
+      per_dir_timeout_ms: settings.per_dir_timeout_sec * 1000
+    });
+    if (runId !== virtualMachineRun) return;
+    virtualMachineRoot.value = result.root;
+    virtualMachineSnapshot.value = result;
+    virtualMachineSample.value = false;
+  } catch {
+    if (runId !== virtualMachineRun) return;
+    virtualMachineSnapshot.value = null;
+    virtualMachineError.value = true;
+  } finally {
+    if (runId === virtualMachineRun) virtualMachineScanning.value = false;
+  }
+}
+
+/** Executes the VM plan; selected items move to the system Trash. */
+export async function executeVirtualMachineCleanup() {
+  const plan = virtualMachinePlan.value;
+  const current = virtualMachineSnapshot.value;
+  if (
+    !current ||
+    executing.value ||
+    plan.deletions.length === 0 ||
+    plan.blockers.length > 0 ||
+    !virtualMachineAcknowledged.value
+  ) {
+    return;
+  }
+  executing.value = true;
+  executeError.value = null;
+  logError.value = null;
+  try {
+    const outcome = await executeVirtualMachinePlan(plan, current, {
+      recent_activity_days: settings.active_days,
+      untracked_as_unsafe: false,
+      whitelist: settings.whitelist_paths,
+      per_dir_timeout_ms: settings.per_dir_timeout_sec * 1000,
+      git_timeout_ms: 10_000,
+      log_path: await logPath()
+    });
+    virtualMachineLastResult.value = outcome.entries;
+    virtualMachineResultSummary.value = {
+      trashed: outcome.entries.filter((entry) => entry.result === "ok").length,
+      bytes: outcome.entries
+        .filter((entry) => entry.result === "ok")
+        .reduce((sum, entry) => sum + (entry.size_bytes ?? 0), 0),
+      unknown: outcome.entries.filter(
+        (entry) => entry.result === "ok" && entry.size_bytes === null
+      ).length,
+      failed: outcome.entries.filter((entry) => entry.result !== "ok").length
+    };
+    logError.value = outcome.log_error;
+    const removed = new Set(
+      outcome.entries.filter((entry) => entry.result === "ok").map((entry) => entry.target)
+    );
+    virtualMachineSnapshot.value = {
+      ...current,
+      records: current.records.filter((record) => !removed.has(record.path))
+    };
+    selectedVirtualMachines.value = selectedVirtualMachines.value.filter((path) => !removed.has(path));
+    virtualMachineAcknowledged.value = false;
+  } catch {
+    executeError.value = "failed";
+  } finally {
+    executing.value = false;
+  }
+}
+
+function containerIsStopped(state: string): boolean {
+  return ["exited", "created", "dead"].includes(state.toLowerCase());
+}
+
+export const containerPlan = computed<ContainerPlan>(() => {
+  const empty: ContainerPlan = {
+    deletions: [],
+    blockers: [],
+    ack_reasons: [],
+    permanent: true
+  };
+  const records = containerSnapshot.value?.containers ?? [];
+  const deletions = records
+    .filter(
+      (record) =>
+        selectedContainers.value.includes(record.id) &&
+        containerIsStopped(record.state) &&
+        record.safety.status !== "Unsafe"
+    )
+    .map((record) => ({
+      id: record.id,
+      name: record.name,
+      image: record.image,
+      state: record.state,
+      status: record.status,
+      created_at: record.created_at,
+      safety_status: record.safety.status
+    }));
+  const blockers = selectedContainers.value
+    .filter((id) => !deletions.some((item) => item.id === id))
+    .map((id) => messages.containers.planBlockers.notStopped(id));
+  return {
+    deletions,
+    blockers,
+    ack_reasons: deletions.length > 0 ? ["permanent"] : [],
+    permanent: true
+  };
+});
+
+export function toggleContainer(id: string) {
+  const record = containerSnapshot.value?.containers.find((item) => item.id === id);
+  if (!record || record.safety.status === "Unsafe" || !containerIsStopped(record.state)) return;
+  selectedContainers.value = selectedContainers.value.includes(id)
+    ? selectedContainers.value.filter((item) => item !== id)
+    : [...selectedContainers.value, id];
+  containerAcknowledged.value = false;
+}
+
+export function toggleGroupContainers(ids: string[], select: boolean) {
+  const set = new Set(selectedContainers.value);
+  for (const id of ids) {
+    const record = containerSnapshot.value?.containers.find((item) => item.id === id);
+    if (!record || record.safety.status === "Unsafe" || !containerIsStopped(record.state)) continue;
+    if (select) set.add(id);
+    else set.delete(id);
+  }
+  selectedContainers.value = [...set];
+  containerAcknowledged.value = false;
+}
+
+/** Executes the Docker container plan. */
+export async function executeContainerCleanup() {
+  const plan = containerPlan.value;
+  if (
+    executing.value ||
+    plan.deletions.length === 0 ||
+    plan.blockers.length > 0 ||
+    !containerAcknowledged.value
+  ) {
+    return;
+  }
+  executing.value = true;
+  executeError.value = null;
+  logError.value = null;
+  try {
+    const outcome = await executeContainerPlan(plan, { log_path: await logPath() });
+    containerLastResult.value = outcome.entries;
+    containerResultSummary.value = {
+      removed: outcome.entries.filter((entry) => entry.result === "ok").length,
+      failed: outcome.entries.filter((entry) => entry.result !== "ok").length
+    };
+    logError.value = outcome.log_error;
+    const removed = new Set(
+      outcome.entries.filter((entry) => entry.result === "ok").map((entry) => entry.target)
+    );
+    const current = containerSnapshot.value;
+    if (current) {
+      containerSnapshot.value = {
+        ...current,
+        containers: current.containers.filter((record) => !removed.has(record.id))
+      };
+    }
+    selectedContainers.value = selectedContainers.value.filter((id) => !removed.has(id));
+    containerAcknowledged.value = false;
+  } catch {
+    executeError.value = "failed";
+  } finally {
+    executing.value = false;
+  }
+}
+
+/** Reads Docker's inventory. */
+export async function startContainerScan() {
+  if (containerScanning.value || executing.value) return;
+  const runId = ++containerRun;
+  containerScanning.value = true;
+  containerError.value = false;
+  selectedContainers.value = [];
+  containerAcknowledged.value = false;
+  containerLastResult.value = [];
+  containerResultSummary.value = { removed: 0, failed: 0 };
+  if (!isDesktop()) {
+    containerSnapshot.value = mockContainerSnapshot;
+    containerSample.value = true;
+    containerScanning.value = false;
+    return;
+  }
+  try {
+    const result = await scanContainers();
+    if (runId !== containerRun) return;
+    containerSnapshot.value = result;
+    containerSample.value = false;
+  } catch {
+    if (runId !== containerRun) return;
+    containerSnapshot.value = null;
+    containerError.value = true;
+  } finally {
+    if (runId === containerRun) containerScanning.value = false;
+  }
+}
+
+/** Inventories one user-selected tool data root. It never deletes anything. */
+export async function startToolDataScan(root: string) {
+  if (toolDataScanning.value || executing.value) return;
+  const target = root.trim();
+  if (!target) {
+    toolDataSnapshot.value = null;
+    toolDataError.value = false;
+    selectedToolData.value = [];
+    toolDataLastResult.value = [];
+    toolDataResultSummary.value = { trashed: 0, bytes: 0, unknown: 0, failed: 0 };
+    return;
+  }
+  const runId = ++toolDataRun;
+  toolDataScanning.value = true;
+  toolDataError.value = false;
+  selectedToolData.value = [];
+  toolDataLastResult.value = [];
+  toolDataResultSummary.value = { trashed: 0, bytes: 0, unknown: 0, failed: 0 };
+  if (!isDesktop()) {
+    toolDataRoot.value = mockToolDataSnapshot.root;
+    toolDataSnapshot.value = mockToolDataSnapshot;
+    toolDataSample.value = true;
+    toolDataScanning.value = false;
+    return;
+  }
+  try {
+    const result = await scanToolData(target, {
+      per_dir_timeout_ms: settings.per_dir_timeout_sec * 1000,
+      recent_activity_days: settings.active_days,
+      whitelist: settings.whitelist_paths
+    });
+    if (runId !== toolDataRun) return;
+    toolDataRoot.value = result.root;
+    toolDataSnapshot.value = result;
+    toolDataSample.value = false;
+  } catch {
+    if (runId !== toolDataRun) return;
+    toolDataSnapshot.value = null;
+    toolDataError.value = true;
+  } finally {
+    if (runId === toolDataRun) toolDataScanning.value = false;
+  }
+}
+
+export const toolDataSelectedSummary = computed(() => {
+  const records = (toolDataSnapshot.value?.records ?? []).filter((record) =>
+    selectedToolData.value.includes(record.path)
+  );
+  return {
+    count: records.length,
+    bytes: records.reduce((sum, record) => sum + (record.size_bytes ?? 0), 0),
+    unknown: records.filter((record) => record.size_bytes === null).length
+  };
+});
+
+/** Only a tagged, currently Safe cache can enter the plan. */
+export const toolDataPlan = computed<ToolDataPlan>(() => {
+  const empty: ToolDataPlan = {
+    deletions: [],
+    total_bytes: 0,
+    total_bytes_unknown: 0,
+    blockers: [],
+    ack_reasons: []
+  };
+  const records = toolDataSnapshot.value?.records ?? [];
+  const selected = records.filter(
+    (record) =>
+      selectedToolData.value.includes(record.path) &&
+      record.kind === "cache" &&
+      record.cache_tag &&
+      record.safety.status === "Safe"
+  );
+  const deletions = selected.map((record) => ({
+    path: record.path,
+    name: record.name,
+    size_bytes: record.size_bytes,
+    file_count: record.file_count,
+    last_updated_at: record.last_updated_at,
+    cache_tag: record.cache_tag,
+    safety_status: record.safety.status
+  }));
+  const blockers = selectedToolData.value
+    .filter((path) => !deletions.some((item) => item.path === path))
+    .map((path) => messages.toolData.planBlockers.notSafe(path));
+  const total_bytes = deletions.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+  const total_bytes_unknown = deletions.filter((item) => item.size_bytes === null).length;
+  return {
+    deletions,
+    total_bytes,
+    total_bytes_unknown,
+    blockers,
+    ack_reasons: []
+  };
+});
+
+export function toggleToolData(path: string) {
+  const record = toolDataSnapshot.value?.records.find((item) => item.path === path);
+  if (!record || record.kind !== "cache" || !record.cache_tag || record.safety.status !== "Safe") {
+    return;
+  }
+  selectedToolData.value = selectedToolData.value.includes(path)
+    ? selectedToolData.value.filter((item) => item !== path)
+    : [...selectedToolData.value, path];
+}
+
+export function toggleGroupToolData(paths: string[], select: boolean) {
+  const set = new Set(selectedToolData.value);
+  for (const path of paths) {
+    const record = toolDataSnapshot.value?.records.find((item) => item.path === path);
+    if (!record || record.kind !== "cache" || !record.cache_tag || record.safety.status !== "Safe") {
+      continue;
+    }
+    if (select) set.add(path);
+    else set.delete(path);
+  }
+  selectedToolData.value = [...set];
+}
+
+/** Executes the tool-data plan; only selected Safe tagged caches are moved. */
+export async function executeToolDataCleanup() {
+  const plan = toolDataPlan.value;
+  const current = toolDataSnapshot.value;
+  if (
+    !current ||
+    executing.value ||
+    plan.deletions.length === 0 ||
+    plan.blockers.length > 0
+  ) {
+    return;
+  }
+  executing.value = true;
+  executeError.value = null;
+  logError.value = null;
+  try {
+    const outcome = await executeToolDataPlan(plan, current, {
+      recent_activity_days: settings.active_days,
+      untracked_as_unsafe: false,
+      whitelist: settings.whitelist_paths,
+      per_dir_timeout_ms: settings.per_dir_timeout_sec * 1000,
+      git_timeout_ms: 10_000,
+      log_path: await logPath()
+    });
+    toolDataLastResult.value = outcome.entries;
+    toolDataResultSummary.value = {
+      trashed: outcome.entries.filter((entry) => entry.result === "ok").length,
+      bytes: outcome.entries
+        .filter((entry) => entry.result === "ok")
+        .reduce((sum, entry) => sum + (entry.size_bytes ?? 0), 0),
+      unknown: outcome.entries.filter(
+        (entry) => entry.result === "ok" && entry.size_bytes === null
+      ).length,
+      failed: outcome.entries.filter((entry) => entry.result !== "ok").length
+    };
+    logError.value = outcome.log_error;
+    const removed = new Set(
+      outcome.entries.filter((entry) => entry.result === "ok").map((entry) => entry.target)
+    );
+    toolDataSnapshot.value = {
+      ...current,
+      records: current.records.filter((record) => !removed.has(record.path))
+    };
+    selectedToolData.value = selectedToolData.value.filter((path) => !removed.has(path));
+  } catch {
+    executeError.value = "failed";
+  } finally {
+    executing.value = false;
+  }
 }
 
 /** Selects every known-safe cache, leaving an unknown owner for the reader. */

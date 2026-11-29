@@ -21,9 +21,7 @@ export const zhCN = {
   },
   app: {
     name: "Worktree Cleaner",
-    // 暂时留空，等口号定下来。键先留着：文案落地时只需改这一处，别的地方
-    // （侧栏布局、两表一致性测试）都不用动。
-    tagline: "",
+    tagline: "安全清理 vibe coding 留下的磁盘。",
     readOnlyNote:
       "只读扫描 · 每次删除前再次确认。",
     versionNote: "v{{version}}",
@@ -44,6 +42,10 @@ export const zhCN = {
     workspace: "仓库列表",
     caches: "系统缓存",
     buildCaches: "构建缓存",
+    simulators: "模拟器",
+    toolData: "工具数据",
+    containers: "容器",
+    virtualMachines: "虚拟机",
     overview: "总览",
     worktrees: "工作树",
     artifacts: "构建产物",
@@ -138,6 +140,22 @@ export const zhCN = {
       rebuildable: "可重新生成的目录",
       unknown_cache: "缓存所属应用未知"
     },
+    dk: {
+      stopped: "已停止的容器可能保留本地数据",
+      running: "容器正在使用"
+    },
+    sim: {
+      rebuildable: "可重新下载的模拟器 runtime",
+      unavailable: "该模拟器项目当前不可用",
+      internal: "Apple 内部模拟器 runtime",
+      in_use: "模拟器正在使用",
+      devices_present: "仍有 device 使用这个 runtime",
+      device_data: "device 可能含有本机应用数据",
+      recent_activity: "在闲置窗口内使用过",
+      unknown_age: "最后使用时间未知",
+      whitelisted: "受白名单规则保护",
+      cannot_verify: "无法完成检查"
+    },
     cl: {
       eligible:
         "主工作树干净，所有关联工作树都是可安全删除；整个 clone 可以移除",
@@ -194,6 +212,37 @@ export const zhCN = {
         retired: "整个 clone 已移入{{trash}}。",
         retire_failed:
           "无法把整个 clone 移入{{trash}}。关联工作树可能已经移除，但主 clone 仍在磁盘上。"
+      },
+      simulator: {
+        not_ready: "生成计划后模拟器状态发生变化，未删除。",
+        vanished: "该模拟器项目已不存在。",
+        deleted: "已通过 simctl 永久删除，无法恢复",
+        delete_failed:
+          "simctl 无法删除该项目。它可能正在使用，或其内容仍被 Xcode 需要。",
+        still_present:
+          "simctl 返回成功，但项目中仍然列出该项；无法确认已删除。"
+      },
+      tool_data: {
+        not_in_scan: "新的清单中已不存在；没有移动任何内容。",
+        changed: "生成计划后已变化；没有移动",
+        no_longer_safe: "不再是安全的标记缓存：{reason}；没有移动",
+        trashed: "已移入{{trash}}",
+        trash_failed:
+          "目录无法移入{{trash}}。它可能正在使用，或当前账户缺少权限。"
+      },
+      virtual_machine: {
+        not_in_scan: "新的清单中已不存在；没有移动任何内容。",
+        changed: "生成计划后已变化；没有移动",
+        trashed: "已移入{{trash}}",
+        trash_failed:
+          "虚拟机项目无法移入{{trash}}。它可能正在使用，或当前账户缺少权限。"
+      },
+      docker: {
+        not_in_scan: "新的 Docker 清单中已不存在；没有删除任何内容。",
+        no_longer_stopped: "容器不再是停止状态；Docker 没有删除它。",
+        removed: "已用 docker rm 删除；无法恢复",
+        remove_failed: "Docker 没有删除这个容器。它可能已启动，或被守护进程拒绝。",
+        still_present: "Docker 返回成功，但容器仍在清单中；无法确认已删除。"
       }
     },
     // 变化字段的名字，供两个 changed 码使用。没有这张表，句子里的字段名会是英文。
@@ -270,7 +319,9 @@ export const zhCN = {
       worktreeRemove: "移除工作树",
       trashMove: "移入{{trash}}",
       prune: "清理残留",
-      cloneRetire: "移除整个 clone"
+      cloneRetire: "移除整个 clone",
+      simulatorDelete: "删除模拟器项",
+      dockerRemove: "删除 Docker 容器"
     },
     outcome: {
       ok: "已删除",
@@ -451,8 +502,8 @@ export const zhCN = {
     stats: {
       directories: "缓存目录",
       directoriesSub: "只读清单",
-      bytes: "缓存体积",
-      bytesSub: "所有已列出缓存的总和",
+      bytes: "逻辑缓存体积",
+      bytesSub: "所有已列出缓存的逻辑字节数",
       bytesUnknown: (count: number) => `${count} 个目录无法测量体积`,
       selected: "已选择",
       selectedSub: (bytes: string) => `将移入{{trash}}：${bytes}`
@@ -503,8 +554,8 @@ export const zhCN = {
     stats: {
       caches: "构建缓存",
       cachesSub: "带有 CACHEDIR.TAG 的目录",
-      bytes: "测得体积",
-      bytesSub: "所有已列出构建根目录的总和",
+      bytes: "逻辑体积",
+      bytesSub: "所有已列出构建根目录的逻辑字节数",
       bytesUnknown: (count: number) => `${count} 个构建根目录无法测量体积`,
       selected: "已选择",
       selectedSub: (bytes: string) => `将移入{{trash}}：${bytes}`
@@ -536,8 +587,247 @@ export const zhCN = {
     footer: "只有带标记的构建根目录在范围内；未标记目录需要单独的理由才能清理。",
     backToProject: "返回项目"
   },
+  simulators: {
+    title: "模拟器",
+    lede:
+      "只读盘点 CoreSimulator 的 runtime 和 device。删除通过 simctl 执行，是永久操作；只有你明确选择的项才会删除。",
+    unsupported: "当前构建没有 simctl 清单，不能清理模拟器。",
+    rulesSummary:
+      "没有 device 关联且可重新下载的 runtime 才是 Safe。device 只有超过闲置窗口才是 Review，因为它的数据可能包含本机应用状态；正在运行、近期使用或使用时间未知的项是 Unsafe。",
+    scanning: "正在扫描模拟器…",
+    rescan: "重新扫描模拟器",
+    scanFailed: "模拟器清单没有扫描完成。请重试；技术详情见操作日志。",
+    stats: {
+      runtimes: "Runtimes",
+      runtimesSub: "已安装的模拟器运行时",
+      devices: "Devices",
+      devicesSub: "模拟器设备数据",
+      bytes: "逻辑体积",
+      bytesSub: "simctl 和 runtime bundle 的逻辑字节数",
+      bytesUnknown: (count: number) => `${count} 个模拟器项目无法测量体积`,
+      selected: "已选择",
+      selectedSub: (bytes: string) => `将永久删除：${bytes}`
+    },
+    inventoryTitle: "模拟器清单",
+    inventoryHint: "runtime 和 device 分行显示；正在运行的项目永远不可选择",
+    empty: "没有报告任何模拟器 runtime 或 device。",
+    devices: (count: string) => `${count} 个 device`,
+    runtime: "runtime",
+    device: "device",
+    booted: "运行中",
+    shutdown: "已关闭",
+    permanentWarning: "simctl 删除是永久的；runtime 或 device 数据不能从{{trash}}恢复。",
+    planTitle: "模拟器清理计划",
+    planHint: "执行命令前会重新读取每一项",
+    planLede: "这些项目会通过 simctl 永久删除，无法撤销。",
+    noSelection: "选择一个模拟器项目来生成计划。",
+    planTotal: (bytes: string) => `已选逻辑体积：${bytes}`,
+    ackConfirm: "我已核对选中的模拟器项目，理解 simctl 删除是永久的，无法恢复。",
+    execute: "用 simctl 删除选中项",
+    running: "正在删除…",
+    resultTitle: "模拟器清理结果",
+    resultSummary: (done: number, bytes: string, failed: number) =>
+      `已删除 ${done} 个模拟器项目（${bytes}）；有 ${failed} 个选中项未删除。`,
+    columns: {
+      target: "项目",
+      detail: "详情",
+      result: "结果",
+      size: "体积"
+    },
+    history: "查看历史记录",
+    footer: "会话历史和 device 内的应用数据不是缓存记录；本页只列出 simctl 管理的 runtime 和 device。",
+    backToProject: "返回项目"
+  },
+  toolData: {
+    title: "工具数据",
+    lede:
+      "盘点一个开发工具的数据目录。只有带有效 CACHEDIR.TAG 且当前为 Safe 的子目录可以移入{{trash}}；未知目录保持只读。",
+    scopeTitle: "工具目录",
+    scopeHint: "选择 coding agent 或开发工具写入的目录；这个 surface 不会向上读取。",
+    noScope: "还没有选择文件夹。",
+    chooseFolder: "选择文件夹",
+    pathPlaceholder: "工具目录的绝对路径",
+    scan: "检查文件夹",
+    scanning: "正在检查工具数据…",
+    rescan: "重新检查",
+    scanFailed: "工具数据清单没有扫描完成。请重试；技术详情见操作日志。",
+    rulesSummary:
+      "只有带标准 CACHEDIR.TAG 签名的目录才标记为缓存。session、transcript、memory、凭据和证据目录完全不会列出。",
+    stats: {
+      directories: "目录",
+      directoriesSub: "所选工具目录的第一层子目录",
+      bytes: "逻辑体积",
+      bytesSub: "逻辑字节数；不代表实际可释放空间",
+      bytesUnknown: (count: number) => `${count} 个目录无法测量体积`,
+      excluded: "未列出",
+      excludedSub: (count: number) => `${count} 个 session 或证据目录被省略`
+    },
+    inventoryTitle: "工具目录",
+    inventoryHint: "只有带有效 CACHEDIR.TAG 且为 Safe 的缓存可以勾选",
+    cacheTag: "有效的 CACHEDIR.TAG",
+    unknown: "不是已证明的缓存",
+    files: (count: string) => `${count} 个文件`,
+    selectAll: "选中全部安全的标记缓存",
+    planTitle: "工具数据清理计划",
+    planHint: "移动前会重新读取每个选中缓存",
+    planLede: "选中的缓存会移入{{trash}}；在清空之前可以恢复。",
+    noSelection: "勾选一个安全的标记缓存来生成计划。",
+    planTotal: (bytes: string) => `已选逻辑体积：${bytes}`,
+    planBlockers: {
+      notSafe: (path: string) => `选中的工具数据目录不再是安全的标记缓存：${path}`
+    },
+    execute: "把选中项移入{{trash}}",
+    running: "正在移动…",
+    resultTitle: "工具数据结果",
+    resultSummary: (trashed: number, bytes: string, failed: number) =>
+      `已把 ${trashed} 个标记缓存移入{{trash}}（${bytes}）；有 ${failed} 个选中项未移动。`,
+    columns: {
+      target: "目录",
+      detail: "详情",
+      result: "结果",
+      size: "体积"
+    },
+    openTrash: "打开{{trash}}",
+    empty: "没有找到第一层子目录。",
+    excludedNotice: (count: number) =>
+      `${count} 个 session 或证据目录被有意省略；它们不是清理记录。`,
+    footer:
+      "只有带有效 CACHEDIR.TAG 的目录才可清理。session、transcript、memory、凭据和证据目录永远不是清理记录。",
+    backToProject: "返回项目"
+  },
+  containers: {
+    title: "容器",
+    lede:
+      "Docker 的汇总体积报告和单个容器清单。只有已停止的容器可以选择原生删除；镜像、卷和构建缓存仍在本页只读。",
+    available: "Docker 已返回体积报告。",
+    unavailable: "Docker 不可用或没有返回结果；未改动任何内容。",
+    scanning: "正在读取 Docker 体积报告…",
+    rescan: "重新读取",
+    scanFailed: "容器清单没有读取完成。请重试；技术详情见操作日志。",
+    rulesSummary:
+      "汇总报告只读。已停止的容器为 Review，因为可写层可能保留本地数据；运行中的容器为 Unsafe。docker rm 是永久操作，需要显式确认。",
+    stats: {
+      kinds: "资源类别",
+      kindsSub: "docker system df 返回的行数",
+      active: "活跃资源",
+      activeSub: "Docker 报告 active 数量的总和",
+      reclaimable: "可回收行",
+      reclaimableSub: "Docker 报告了可回收数值的行数"
+    },
+    inventoryTitle: "Docker 资源",
+    inventoryHint: "Docker 的汇总报告；容器删除在下面的独立清单中",
+    containersTitle: "Docker 容器",
+    containersHint: "只有已停止的容器可以勾选；默认不选中任何容器",
+    selectAll: "选中全部已停止容器",
+    planTitle: "Docker 容器清理计划",
+    planHint: "执行 docker rm 前会重新检查每个选中容器",
+    planLede: "docker rm 会永久删除容器及其可写层；这是永久操作，无法恢复。",
+    planBlockers: {
+      notStopped: (id: string) => `选中的 Docker 容器不是已停止状态：${id}`
+    },
+    noSelection: "勾选一个已停止容器来生成计划。",
+    ackConfirm: "我已检查选中的已停止容器。我了解 docker rm 是永久操作，无法恢复。",
+    execute: "用 docker rm 删除选中项",
+    running: "正在删除…",
+    resultTitle: "Docker 容器结果",
+    resultSummary: (removed: number, failed: number) =>
+      `已删除 ${removed} 个容器；有 ${failed} 个选中容器未删除。`,
+    containerColumns: {
+      target: "容器",
+      detail: "详情",
+      result: "结果"
+    },
+    emptyContainers: "Docker 没有返回容器。",
+    active: "活跃",
+    total: "总数",
+    columns: {
+      kind: "类别",
+      active: "活跃",
+      count: "数量",
+      size: "体积",
+      reclaimable: "可回收"
+    },
+    empty: "Docker 没有返回资源行。",
+    footer:
+      "汇总报告和镜像/卷/构建缓存行只读。容器删除只针对已停止容器，而且是永久操作；更广泛的 prune 仍需单独决策。",
+    backToProject: "返回项目"
+  },
+  virtualMachines: {
+    title: "虚拟机",
+    lede:
+      "盘点一个文件夹里的虚拟机 bundle 和磁盘镜像。虚拟机默认不会被选中；明确选择并重新检查后，可以把选中项移入{{trash}}。",
+    scopeTitle: "虚拟机目录",
+    scopeHint: "选择一个包含虚拟机 bundle 或磁盘镜像的文件夹；只列出带可识别扩展名的第一层子项。",
+    noScope: "还没有选择文件夹。",
+    chooseFolder: "选择文件夹",
+    pathPlaceholder: "虚拟机目录的绝对路径",
+    scan: "检查文件夹",
+    scanning: "正在检查虚拟机…",
+    rescan: "重新检查",
+    scanFailed: "虚拟机清单没有扫描完成。请重试；技术详情见操作日志。",
+    rulesSummary:
+      "虚拟机不是缓存。识别扩展名只说明条目类型；必须由读者选择并确认机器已关闭，才会移入{{trash}}。",
+    stats: {
+      bundles: "虚拟机 bundle",
+      bundlesSub: "例如 .utm、.pvm 和 .vmwarevm 目录",
+      disks: "磁盘镜像",
+      disksSub: "例如 .qcow2、.vmdk、.vdi 和 .iso 文件",
+      bytes: "逻辑体积",
+      bytesSub: "逻辑字节数；稀疏磁盘和快照实际释放可能更少",
+      bytesUnknown: (count: number) => `${count} 个条目无法测量体积`
+    },
+    inventoryTitle: "虚拟机和磁盘",
+    inventoryHint: "默认不选中任何项；每次移动都需要显式计划",
+    selectAll: "选中清单中的全部虚拟机项目",
+    planTitle: "虚拟机清理计划",
+    planHint: "移动前会重新读取每个选中项",
+    planLede:
+      "选中的虚拟机 bundle 和磁盘镜像会移入{{trash}}。运行中的机器可能保持打开的文件句柄，请先确认每台选中的机器都已关闭。",
+    noSelection: "选择一个虚拟机 bundle 或磁盘镜像来生成计划。",
+    planTotal: (bytes: string) => `已选逻辑体积：${bytes}`,
+    planBlockers: {
+      notInInventory: (path: string) => `选中的虚拟机项目已不在清单中：${path}`,
+      whitelisted: (path: string) => `选中的虚拟机项目被白名单保护：${path}`
+    },
+    ackConfirm:
+      "我已确认所有选中的虚拟机都已关闭。我了解其 bundle 或磁盘镜像会移入{{trash}}，在清空之前可以恢复。",
+    execute: "把选中项移入{{trash}}",
+    running: "正在移动…",
+    resultTitle: "虚拟机结果",
+    resultSummary: (trashed: number, bytes: string, failed: number) =>
+      `已把 ${trashed} 个虚拟机项目移入{{trash}}（${bytes}）；有 ${failed} 个选中项未移动。`,
+    columns: {
+      target: "项目",
+      detail: "详情",
+      result: "结果",
+      size: "体积"
+    },
+    openTrash: "打开{{trash}}",
+    formats: {
+      utm: "UTM bundle",
+      vmwarevm: "VMware bundle",
+      pvm: "Parallels bundle",
+      vmbundle: "虚拟机 bundle",
+      qcow2: "QCOW2 磁盘",
+      vmdk: "VMDK 磁盘",
+      vdi: "VDI 磁盘",
+      vhdx: "VHDX 磁盘",
+      vhd: "VHD 磁盘",
+      hdd: "虚拟磁盘",
+      img: "原始镜像",
+      raw: "原始磁盘",
+      iso: "ISO 镜像"
+    },
+    files: (count: string) => `${count} 个文件`,
+    selectionRow: "只允许显式选择；默认不清理",
+    empty: "这一层没有找到虚拟机 bundle 或磁盘镜像。",
+    footer:
+      "识别格式不是安全判定。选中的虚拟机只有在显式确认已关闭并重新检查元数据后，才会移入{{trash}}。",
+    backToProject: "返回项目"
+  },
   welcome: {
-    lede: "扫描仓库，列出全部工作树和构建产物，并说明哪些能删、哪些不能删。",
+    lede:
+      "审查 vibe coding 留下的磁盘。先从一个仓库开始：列出全部工作树和构建产物，并说明哪些能删、哪些必须保留。",
     pathPlaceholder: "绝对路径，例如 {{path}}",
     chooseFolder: "选择文件夹",
     chooseFolderTitle: "打开系统文件夹选择器",
@@ -578,9 +868,9 @@ export const zhCN = {
       reviewSub: "忽略内容未证明 / 最近有改动",
       unsafeLabel: "禁止删除",
       unsafeSub: "主工作树 / 有未提交改动 / 已锁定 / 已提交进仓库",
-      reclaimableLabel: "预计可回收",
+      reclaimableLabel: "预计逻辑体积",
       reclaimableSub: (count: number, worktrees: number, artifacts: number) =>
-        `已选 ${count} 项 · 工作树 ${worktrees} · 产物 ${artifacts}`
+        `已选 ${count} 项的逻辑字节数 · 工作树 ${worktrees} · 产物 ${artifacts}`
     },
     warningTitle: "扫描未完成 · ",
     largestWorktrees: "体积最大的工作树",
@@ -915,7 +1205,7 @@ export const zhCN = {
       moveToTrash: "移入{{trash}}",
       moveToTrashSub: (bundled: number) => `另有 ${bundled} 项随所属工作树一并删除（不可恢复）`,
       reclaimable: "预计可回收",
-      reclaimableSub: "扫描时测得的体积。",
+      reclaimableSub: "扫描时测得的逻辑文件体积。",
       // 合计里缺少无法测量的条目，所以只是下界；这里把条数摆出来，避免把下界
       // 说成精确值。
       reclaimableSubUnknown: (n: number) =>
@@ -1029,7 +1319,7 @@ export const zhCN = {
     title: "执行结果",
     successTitle: "清理完成",
     successSummary: (worktrees: number, freed: string, artifacts: number, trash: string, clones: number) =>
-      `已移除 ${worktrees} 个工作树，立即释放 ${freed}；将 ${artifacts} 个产物目录移入{{trash}}，清空后可再释放 ${trash}。${clones > 0 ? `另有 ${clones} 个 clone 已在{{trash}}里。` : ""}`,
+      `已移除 ${worktrees} 个工作树，测得逻辑体积 ${freed}；将 ${artifacts} 个产物目录移入{{trash}}，清空后最多可释放 ${trash} 逻辑字节。${clones > 0 ? `另有 ${clones} 个 clone 已在{{trash}}里。` : ""}`,
     partialTitle: "清理完成，但有跳过项",
     partialSummary: (
       worktrees: number,
@@ -1038,9 +1328,11 @@ export const zhCN = {
       trash: string,
       failed: number
     ) =>
-      `已移除 ${worktrees} 个工作树，立即释放 ${freed}；将 ${artifacts} 个产物目录移入{{trash}}，清空后可再释放 ${trash}。有 ${failed} 个已勾选条目未删除，原因见下表。`,
+      `已移除 ${worktrees} 个工作树，测得逻辑体积 ${freed}；将 ${artifacts} 个产物目录移入{{trash}}，清空后最多可释放 ${trash} 逻辑字节。有 ${failed} 个已勾选条目未删除，原因见下表。`,
     totalAfterEmptying: (size: string) =>
-      `清空{{trash}}后合计可释放 ${size}`,
+      `清空{{trash}}后的逻辑总量：${size}`,
+    logicalNote:
+      "体积按逻辑文件字节数计算。APFS clone、硬链接、压缩和去重都会让实际释放空间更小。",
     topRemaining: "未删除的最大项",
     topHandled: "已处理的最大项",
     openTrash: "打开{{trash}}",
@@ -1057,14 +1349,14 @@ export const zhCN = {
     openLog: "打开日志",
     logFailedTitle: "操作日志没能写入",
     stats: {
-      freedNow: "已立即释放",
-      freedNowSub: "工作树永久删除",
+      freedNow: "已移除（逻辑体积）",
+      freedNowSub: "工作树已永久删除；实际释放空间可能更小",
       freedNowSubUnknown: (n: number) =>
-        `至少为已测得的体积 · ${n} 个工作树无法测量体积`,
+        `至少为已测得的逻辑体积 · ${n} 个工作树无法测量体积`,
       inTrash: "在{{trash}}里",
-      inTrashSub: (n: number) => `${n} 个产物目录；清空后释放`,
+      inTrashSub: (n: number) => `${n} 个产物目录；清空后按逻辑体积计算`,
       inTrashSubUnknown: (n: number) =>
-        `至少为已测得的体积 · ${n} 个产物目录无法测量体积`,
+        `至少为已测得的逻辑体积 · ${n} 个产物目录无法测量体积`,
       handled: "已处理",
       handledSub: (worktrees: number, artifacts: number, clones: number) =>
         `${worktrees} 个工作树、${artifacts} 个产物目录${clones > 0 ? `、${clones} 个 clone` : ""}`,

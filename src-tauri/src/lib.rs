@@ -29,8 +29,26 @@ use worktree_core::cache::{
 use worktree_core::cleanup::{
     execute_plan_with_progress as core_execute, ExecuteOptions, ExecutionOutcome,
 };
+use worktree_core::container::{
+    execute_container_plan as core_execute_containers, scan_containers as core_scan_containers,
+    ContainerPlan, ContainerSnapshot,
+};
 use worktree_core::log;
 use worktree_core::retire::retire_clone as core_retire_clone;
+use worktree_core::simulator::{
+    execute_simulator_plan as core_execute_simulators,
+    scan_simulators_with_options as core_scan_simulators, SimulatorPlan, SimulatorScanOptions,
+    SimulatorSnapshot,
+};
+use worktree_core::tool_data::{
+    execute_tool_data_plan as core_execute_tool_data, scan_tool_data as core_scan_tool_data,
+    ToolDataPlan, ToolDataScanOptions, ToolDataSnapshot,
+};
+use worktree_core::virtual_machine::{
+    execute_virtual_machine_plan as core_execute_virtual_machines,
+    scan_virtual_machines as core_scan_virtual_machines, VirtualMachinePlan,
+    VirtualMachineScanOptions, VirtualMachineSnapshot,
+};
 use worktree_core::workspace::discover_workspace as core_discover_workspace;
 use worktree_core::{
     scan_project as core_scan, ActivityAction, ActivityEvent, CleanupPlan, DetailArg, HistoryEntry,
@@ -107,6 +125,64 @@ struct CacheScanRequest {
     per_dir_timeout_ms: u64,
     recent_activity_days: u32,
     whitelist: Vec<String>,
+}
+
+/// Inventories macOS simulator runtimes and devices through `simctl`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+struct SimulatorScanRequest {
+    per_dir_timeout_ms: u64,
+    whitelist: Vec<String>,
+}
+
+#[tauri::command]
+async fn scan_simulators(request: SimulatorScanRequest) -> Result<SimulatorSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = SimulatorScanOptions {
+            idle_days: worktree_core::simulator::SIMULATOR_IDLE_DAYS,
+            per_dir_timeout: Duration::from_millis(request.per_dir_timeout_ms.max(1)),
+            whitelist: request
+                .whitelist
+                .iter()
+                .map(|rule| worktree_core::path::expand_tilde(rule))
+                .collect(),
+            now: std::time::SystemTime::now(),
+        };
+        core_scan_simulators(&options)
+    })
+    .await
+    .map_err(|error| format!("the simulator scan did not finish: {error}"))?
+}
+
+/// Everything the native simulator executor needs.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+struct SimulatorExecuteRequest {
+    plan: SimulatorPlan,
+    snapshot: SimulatorSnapshot,
+    per_dir_timeout_ms: u64,
+    whitelist: Vec<String>,
+    log_path: Option<String>,
+}
+
+#[tauri::command]
+async fn execute_simulator_plan(
+    request: SimulatorExecuteRequest,
+) -> Result<ExecutionOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = ExecuteOptions {
+            recent_activity_days: worktree_core::DEFAULT_ACTIVITY_DAYS,
+            untracked_as_unsafe: false,
+            whitelist: request.whitelist,
+            per_dir_timeout: Duration::from_millis(request.per_dir_timeout_ms.max(1)),
+            git_timeout: Duration::from_secs(10),
+            now: std::time::SystemTime::now(),
+            log_path: request.log_path.map(PathBuf::from),
+        };
+        core_execute_simulators(&request.plan, &request.snapshot, &options)
+    })
+    .await
+    .map_err(|error| format!("the simulator execution task did not finish: {error}"))?
 }
 
 #[tauri::command]
@@ -215,6 +291,159 @@ async fn execute_generated_cache_plan(
     })
     .await
     .map_err(|error| format!("the build-cache execution task did not finish: {error}"))
+}
+
+/// Reads Docker's own size report and individual container list.
+#[tauri::command]
+async fn scan_containers() -> Result<ContainerSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(core_scan_containers)
+        .await
+        .map_err(|error| format!("the container scan did not finish: {error}"))
+}
+
+/// Everything the Docker container executor needs.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+struct ContainerExecuteRequest {
+    plan: ContainerPlan,
+    log_path: Option<String>,
+}
+
+#[tauri::command]
+async fn execute_container_plan(
+    request: ContainerExecuteRequest,
+) -> Result<ExecutionOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = ExecuteOptions {
+            log_path: request.log_path.map(PathBuf::from),
+            ..ExecuteOptions::default()
+        };
+        core_execute_containers(
+            &request.plan,
+            &worktree_core::container::ProcessDocker,
+            &options,
+        )
+    })
+    .await
+    .map_err(|error| format!("the Docker execution task did not finish: {error}"))?
+}
+
+/// Inventories one user-selected tool data directory and can move Safe tagged
+/// caches to the Trash.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+struct ToolDataScanRequest {
+    per_dir_timeout_ms: u64,
+    recent_activity_days: u32,
+    whitelist: Vec<String>,
+}
+
+#[tauri::command]
+async fn scan_tool_data(
+    path: String,
+    request: ToolDataScanRequest,
+) -> Result<ToolDataSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = ToolDataScanOptions {
+            per_dir_timeout: Duration::from_millis(request.per_dir_timeout_ms.max(1)),
+            recent_activity_days: request.recent_activity_days,
+            whitelist: request
+                .whitelist
+                .iter()
+                .map(|rule| worktree_core::path::expand_tilde(rule))
+                .collect(),
+            now: std::time::SystemTime::now(),
+        };
+        core_scan_tool_data(std::path::Path::new(&path), &options)
+    })
+    .await
+    .map_err(|error| format!("the tool-data scan did not finish: {error}"))?
+}
+
+/// Everything the tool-data executor needs, in one request.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+struct ToolDataExecuteRequest {
+    plan: ToolDataPlan,
+    snapshot: ToolDataSnapshot,
+    per_dir_timeout_ms: u64,
+    recent_activity_days: u32,
+    whitelist: Vec<String>,
+    log_path: Option<String>,
+}
+
+#[tauri::command]
+async fn execute_tool_data_plan(
+    request: ToolDataExecuteRequest,
+) -> Result<ExecutionOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = ExecuteOptions {
+            recent_activity_days: request.recent_activity_days,
+            untracked_as_unsafe: false,
+            whitelist: request.whitelist,
+            per_dir_timeout: Duration::from_millis(request.per_dir_timeout_ms.max(1)),
+            git_timeout: Duration::from_secs(10),
+            now: std::time::SystemTime::now(),
+            log_path: request.log_path.map(PathBuf::from),
+        };
+        core_execute_tool_data(&request.plan, &request.snapshot, &options)
+    })
+    .await
+    .map_err(|error| format!("the tool-data execution task did not finish: {error}"))?
+}
+
+/// Inventories one user-selected folder of VM bundles and disk images. The
+/// executor below moves explicitly selected items to the Trash.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+struct VirtualMachineScanRequest {
+    per_dir_timeout_ms: u64,
+}
+
+#[tauri::command]
+async fn scan_virtual_machines(
+    path: String,
+    request: VirtualMachineScanRequest,
+) -> Result<VirtualMachineSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = VirtualMachineScanOptions {
+            per_dir_timeout: Duration::from_millis(request.per_dir_timeout_ms.max(1)),
+        };
+        core_scan_virtual_machines(std::path::Path::new(&path), &options)
+    })
+    .await
+    .map_err(|error| format!("the virtual-machine scan did not finish: {error}"))?
+}
+
+/// Everything the VM executor needs, in one request.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+struct VirtualMachineExecuteRequest {
+    plan: VirtualMachinePlan,
+    snapshot: VirtualMachineSnapshot,
+    per_dir_timeout_ms: u64,
+    whitelist: Vec<String>,
+    log_path: Option<String>,
+}
+
+#[tauri::command]
+async fn execute_virtual_machine_plan(
+    request: VirtualMachineExecuteRequest,
+) -> Result<ExecutionOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = ExecuteOptions {
+            recent_activity_days: worktree_core::DEFAULT_ACTIVITY_DAYS,
+            untracked_as_unsafe: false,
+            whitelist: request.whitelist,
+            per_dir_timeout: Duration::from_millis(request.per_dir_timeout_ms.max(1)),
+            git_timeout: Duration::from_secs(10),
+            now: std::time::SystemTime::now(),
+            log_path: request.log_path.map(PathBuf::from),
+        };
+        core_execute_virtual_machines(&request.plan, &request.snapshot, &options)
+    })
+    .await
+    .map_err(|error| format!("the virtual-machine execution task did not finish: {error}"))?
 }
 
 /// Everything the executor needs, in one request.
@@ -468,9 +697,17 @@ pub fn run() {
             scan_workspace,
             scan_caches,
             scan_generated_caches,
+            scan_simulators,
+            scan_tool_data,
+            execute_tool_data_plan,
+            scan_containers,
+            execute_container_plan,
+            scan_virtual_machines,
+            execute_virtual_machine_plan,
             execute_plan,
             execute_cache_plan,
             execute_generated_cache_plan,
+            execute_simulator_plan,
             retire_clone,
             log_path,
             read_history,

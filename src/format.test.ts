@@ -12,6 +12,7 @@ import {
   pathMatchesRule,
   reasonText,
   scanFailureText,
+  setHomeDirectory,
   warningText
 } from "./format";
 import { applyLocale, messages, SOURCE_LOCALE } from "./i18n";
@@ -143,6 +144,17 @@ describe("isUnder", () => {
   it("compares Windows paths case-insensitively", () => {
     expect(isUnder("C:\\Users\\Andy\\Repo\\dist", "c:\\users\\andy\\repo")).toBe(true);
     expect(pathMatchesRule("C:\\Users\\Andy\\Repo\\dist", "c:\\users\\andy\\repo")).toBe(true);
+  });
+
+  it("expands a leading tilde in a whitelist rule when the home is known", () => {
+    setHomeDirectory("/Users/andy");
+    try {
+      expect(pathMatchesRule("/Users/andy/VMs/keep", "~/VMs/keep")).toBe(true);
+      expect(pathMatchesRule("/Users/andy/other", "~/VMs/keep")).toBe(false);
+      expect(pathMatchesRule("/Users/bob/VMs/keep", "~/VMs/keep")).toBe(false);
+    } finally {
+      setHomeDirectory(null);
+    }
   });
 });
 

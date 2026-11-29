@@ -50,12 +50,19 @@ default; every further locale is a translated table whose keys must match `en.ts
 exactly (asserted by a test). Scanner-produced reason `text` and `evidence` are
 data, not UI chrome, and stay English. See D23 and section 3.
 
+**Positioning change record (2026-11-29)**: the product is a safety audit for the
+generated data that development tools and coding agents leave on a developer's
+machine. Git worktrees remain the original and deepest surface, and the name and
+promotion stay **Worktree Cleaner**. Other surfaces are separate opt-in modules
+with their own evidence, plan, re-check, and executor; D33 defines the boundary.
+No new surface ships until its product-plan row and its tests exist.
+
 ---
 
 ## 1. Immutable design decisions
 
-Numbered D1–D32. Each one is a hard constraint; violating it is an implementation
-bug. D17–D32 are form-factor and repository-wide constraints.
+Numbered D1–D33. Each one is a hard constraint; violating it is an implementation
+bug. D17–D33 are form-factor, surface, and repository-wide constraints.
 
 | ID | Decision | Why | How to verify |
 |---|---|---|---|
@@ -91,6 +98,7 @@ bug. D17–D32 are form-factor and repository-wide constraints.
 | D30 | **A clean worktree can be Safe without a merged branch when the branch ref survives and every ignored entry is proven disposable.** The rule is `wt.reclaimable_clean`: not main, locked, detached, prunable, dirty, or untracked; a local branch exists; every ignored top-level entry is either a Safe artifact record, a verified reproducible nested checkout with a `.git` directory, Finder's `.DS_Store` metadata file, a zero-byte file, or a directory containing only those; a `.git` file (linked worktree or submodule), another worktree, and the `.worktrees` / `.worktree` layout are never disposable. It replaces `wt.unmerged`, `wt.no_upstream`, `wt.unpushed_branch` and `wt.recent_activity`; it never replaces a credential, active lock, incomplete check, or any Unsafe reason. A stash is not a condition because it lives in the common Git directory and survives removal. The executor re-runs the rule with a fresh artifact scan before deleting. | Worktree removal keeps the branch ref; a clean checkout does not lose commits. The only remaining loss is ignored content, and a directory name cannot prove it is disposable (D7). This rule expands the Safe set only when the loss is independently proven, including another worktree that would otherwise be deleted with its parent. | Unit fixtures cover no ignored entries, a Safe artifact, a recent/unsafe artifact, a verified nested checkout, a `.git` file (linked worktree/submodule), a Finder `.DS_Store` metadata file, a `.DS_Store` mixed with an unknown file, an empty unknown tree, a non-empty unknown tree, an unreadable ignored list, a protected nested worktree and a stash. A real scan test creates an unmerged branch with an ignored `node_modules` and an empty `.private-dependencies/prepare.lock` and expects `wt.reclaimable_clean`. An execution test removes that worktree, keeps the branch ref, and skips it when a fresh artifact scan no longer proves the rule. |
 | D31 | **Same-remote clone discovery is automatic but bounded and read-only.** When the selected path is itself a repository, discovery also searches its parent folder for repository roots, reads only each candidate's `origin` URL (never a network request), and reports independent clones whose normalized origin matches the selected repository's origin. The match folds `https`, `ssh` and `git@` spellings and ignores every other remote name. Hidden, generated and `CACHEDIR.TAG` directories and symlinks are skipped; linked worktrees and submodules are not independent clones. The parent search stops at the existing depth/entry limits and is skipped when the selected repository is a linked worktree, has no `origin`, or its parent is the home or filesystem root. The repository page may scan every discovered repository in one action, but each result is a separate snapshot; each repository is still cleaned on its own, and discovery never merges cleanup plans or runs a cross-repository deletion. | A clone is not a worktree: its commits and refs live in a separate object store, so `git worktree list` cannot find it. Searching the whole disk would be slow and surprising. The parent folder is the predictable scope for the common `developer-root/repository` layout, and `origin` is the clone identity; matching every remote would report unrelated projects such as `sayall-macro-platform`. A batch scan removes the repeated wait without weakening the per-repository default-branch verdict or the one-plan-per-repository rule. | A sibling clone with the same origin over another transport is returned; a different origin is not; a repository without `origin` is not expanded; a linked worktree is not returned; a secondary remote is not a match; the parent scope is bounded by the existing discovery limits; a workspace-wide scan returns one snapshot per repository and continues after one repository fails. |
 | D32 | **Removing a whole clone is a separate clone-level action, not a worktree deletion.** A clone is eligible only when its worktree scan is complete, its main worktree is clean and on a branch, its main branch has an upstream and is not ahead, it has no stash, no other Review/Unsafe main-worktree reason, and every linked worktree is Safe. The action runs the path guard and whitelist on the clone root before it touches anything, removes every linked worktree through Git's worktree API, re-checks that only the main worktree remains, re-checks the main worktree and the clone path, and moves the **whole clone including `.git`** to the system Trash. If any linked removal is skipped or fails, the main clone is not moved. Whole-clone removal never enters a `CleanupPlan`, never batches two clones, and never permanently deletes an artifact or clone directory. | A clone is the unit the user asked to remove, but a main worktree is the repository itself. A separate action gives it its own confirmation while preserving the ordinary D4 worktree protection and D6 worktree API for linked worktrees. Moving the clone to the Trash keeps the repository recoverable without a raw delete; a failure in a linked removal leaves the main clone untouched, and a protected clone root is refused before its linked worktrees can be lost. | An incomplete scan, dirty main worktree, missing upstream, stash, non-Safe linked worktree, or non-main worktree reason leaves `eligible = false`; a successful action has one `clone-retire` result and the whole clone is in the Trash; a linked removal failure leaves the main path on disk; a whitelisted clone root leaves its linked worktrees untouched; the path guard and whitelist are re-run; no `clone-retire` item can appear in `CleanupPlan`; a source scan of cleanup.rs finds no raw directory delete. |
+| D33 | **The product covers generated data from development tools and coding agents, and it stays Worktree Cleaner.** Git worktrees remain the original and deepest surface. Every additional surface is opt-in and separate: its own record type, evidence rule, and tests, plus its own plan, re-check, executor, and result copy when it has a deletion path. A read-only surface may ship first, but it has no execute command and may not borrow another surface's executor. A read-only inventory may identify an item by a standard format or a tool-provided report without proving it disposable; the page must say that identification is not deletion evidence. A surface never enters `ProjectSnapshot`, another surface's plan, or a cross-surface automatic selection. A surface is admissible only when ownership and regenerability are proven by a standard marker, an official tool cache location, a native tool API, or explicit user configuration; the core must not depend on any single agent's or tool's private directory layout. Session histories, transcripts, memories, credentials, user documents, and evidence stores are never cache records. Resources that cannot safely move through the system Trash may use a native tool API only when the surface is documented in the product plan; permanent actions must be named before execution. Unknown or unreadable data stays `Unknown` or `Review` and is never selected automatically. | Vibe coding leaves the same loss question across worktrees, artifacts, tool caches, simulator images, and agent data. One evidence-first model keeps the product trustworthy as it grows; a generic cleaner or a per-vendor directory guess would turn each new surface into a new unsafe deletion path. Keeping the name preserves the origin and the hardest case: a worktree holds uncommitted work and Git metadata. | Each shipped surface has a product-plan row and a fixture; a surface's plan cannot contain another surface's records; an unknown agent path has no deletion entry point; a test creates a tool-style directory with a session file and asserts it is not a cache record unless the surface's evidence is present; a native-deletion surface test asserts the permanent warning and explicit confirmation; a read-only surface has no registered execute command; no core scan reads a vendor-specific layout as a precondition. |
 
 ---
 
@@ -112,6 +120,10 @@ Form C: Tauri desktop shell ── IPC ──────────┤
 - `worktree-core` does not depend on Tauri, and it does not depend on any single
   agent vendor's directory layout as a precondition. Recognising an agent only
   labels a path; failing to recognise one is not an error and must not be guessed.
+- A cleanup surface is a module with its own record type, evidence rule, plan,
+  re-check, and executor. It never reads another surface's records, and shared
+  helpers carry only generic facts such as path validation, size measurement, and
+  evidence formatting. A new surface may not reuse worktree or artifact verdicts.
 - Form B's daemon and Form C's Tauri host only forward calls and adapt to the
   platform. They must contain no decision logic and only hand a plan object to the
   execution module.
@@ -193,7 +205,9 @@ Form C: Tauri desktop shell ── IPC ──────────┤
   nothing, and an item whose size was never measurable contributes to
   `freed_unknown` rather than to `freed` — a figure that cannot be stood behind is
   worse than a smaller figure. Every total on screen is an estimate and is presented
-  as one; the volume's free space is not read before and after, so no figure claims
+  as one; the figure is logical file bytes, not physical allocation. APFS clone
+  copies, hard links, compression, and deduplication can make the actual release
+  smaller. The volume's free space is not read before and after, so no figure claims
   to be exact.
 - The locale registry is reactive: `index.ts` exports a reactive `messages`
   object plus `applyLocale(choice)`, which resolves `system` through
@@ -408,7 +422,7 @@ and the optional Tauri desktop shell (Form C).
 
 ### Current coverage status
 
-Last updated 2026-11-26. "Met" means a passing automated check exists and would
+Last updated 2026-11-29. "Met" means a passing automated check exists and would
 fail if the behaviour regressed. "Blocked" means the criterion belongs to a
 deliverable that does not exist yet. Three rows are marked **renegotiated**: the
 criterion as written cannot hold in the design that shipped, and the replacement
@@ -416,7 +430,7 @@ guarantee is named next to it.
 
 | Stage | Criterion | Status |
 |---|---|---|
-| P0 | 1 · `cargo test` green | Met — 294 unit tests plus seven integration files (15 + 2 + 2 + 5 + 8 + 1 + 4) and the doc-tests |
+| P0 | 1 · `cargo test` green | Met — 348 unit tests (346 passed, 2 ignored real-service checks) plus seven integration files (19 + 2 + 2 + 5 + 8 + 1 + 4) and the doc-tests |
 | P0 | 2 · every `wt.*` reason code has a test case | Met — all 19 emitted codes in the decision table have a positive and a negative case, every reason asserts non-empty `text` and `evidence`, and `wt.stash` — retained for old audit logs, no longer emitted — has a test asserting it cannot reach a record |
 | P0 | 3 · a corpus of 60+ adversarial paths is rejected | Met — 86 entries. The floor is set to the current count rather than left at 60, so the corpus cannot shrink unnoticed; a generated property test covers 20,000 random paths on top |
 | P0 | 4 · an injected timeout or permission error yields `Review` with `cannot_verify` | Met — the injectable Git runner fails every call in turn (timeout, spawn error, non-zero exit, unknown default branch, unknown merge base) and each path yields `wt.cannot_verify` at `Review`, never a positive reason |
@@ -449,6 +463,7 @@ guarantee is named next to it.
 | P7 | 1 · SwiftPM `.build` is a recognised artifact with `Package.swift` evidence | Met — `ARTIFACT_KINDS` includes `.build`; the rebuild-marker test and the lookup contract cover it, and a missing manifest leaves it `Review` rather than `Safe` |
 | P7 | 2 · a non-repository root discovers repositories without scanning or deleting | Met — `discover_workspace` has nested/generated-tree/symlink fixtures; the workspace page is a launcher, a batch scan produces one snapshot per repository, and the cleanup project remains one repository at a time (D28, D31) |
 | P7 | 3 · system caches are a separate Trash-only surface | Met — known cache roots are inventoried, unknown owners are `af.unknown_cache` at `Review`, credentials are `af.credentials` at `Review`, and the cache executor re-checks before moving through the system Trash (D27) |
+| P7 | 4 · tool data, Docker containers, and VM items have separate cleanup paths | Met — tool data moves only a Safe child with a valid `CACHEDIR.TAG` to the Trash; Docker removes only explicitly selected stopped containers with `docker rm`; VM items move only after explicit selection and a shutdown acknowledgement; each has its own plan, re-check, executor, and fixture, and `src/architecture.test.ts` checks the Tauri commands (D33) |
 
 The rule for every row: a criterion counts as met only when a test in the
 repository fails if the behaviour regresses.
@@ -463,7 +478,7 @@ naming, log wording, style details, and how unit tests are organised.
 **Documentation change required first** (with the justification stated in the commit
 message):
 
-- any of D1–D32 in section 1;
+- any of D1–D33 in section 1;
 - any field addition, removal, or type change in `src/types.ts` or the Rust structs
   (including `schema_version`);
 - reason-code semantics (adding a code belongs here, and requires updating the

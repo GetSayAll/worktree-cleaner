@@ -1180,6 +1180,10 @@ fn parse_ignore_source(stdout: &str) -> Option<String> {
 }
 
 /// One size measurement.
+///
+/// `bytes` is the sum of logical file lengths, not physical allocation. APFS
+/// clone copies, hard links, compression, and deduplication can make the released
+/// space smaller; the UI labels it accordingly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Measurement {
     /// `None` = unmeasurable (timeout, an entry-count cap, or a directory that

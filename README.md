@@ -1,12 +1,22 @@
 # Worktree Cleaner
 
-A cross-agent safety audit tool for Git worktrees and build artifacts.
+A safety audit tool for the disk your coding agents leave behind.
 
-It scans a repository, lists every Git worktree and build-artifact directory
-inside it, and explains item by item why each one can or cannot be deleted.
+It began with Git worktrees and build artifacts, and those remain its deepest
+surface. The same evidence-first model is being extended to the other generated
+data a development machine collects: build caches, tool caches, simulator
+images, agent tool data, stopped Docker containers, and virtual machines. Each surface stays separate. There is no "clean
+everything" button and no guess by directory name.
+
 Scanning is read-only. Worktrees leave through Git's worktree API; artifact
 directories go to the system Trash or Recycle Bin — never through a raw delete,
-never through `rm -rf`.
+never through `rm -rf`. A tool-owned resource that cannot safely move through the
+Trash must use that tool's native API, and the plan says so before it runs.
+
+The name stays. Git worktrees are the original and hardest case: they hold
+uncommitted work and Git metadata, and a wrong verdict loses work. Vibe coding
+leaves the same kind of unowned, regenerable data across many other tools, so the
+product keeps the same evidence and confirmation rules as it grows.
 
 - **Platforms**: macOS 11.3+, Windows 10 and 11
 - **Stack**: Vue 3, Tauri 2, a Rust workspace, libgit2 and gix
@@ -14,7 +24,7 @@ never through `rm -rf`.
 
 ## Screenshots
 
-The four pages, in the order a cleanup takes. Choose a platform.
+The four core pages, in the order a cleanup takes. Choose a platform.
 
 <details name="screenshots" open>
 <summary>macOS</summary>
@@ -112,8 +122,40 @@ line-ending, case, file-mode and symlink settings are honored.
 - **Deletes only what was confirmed**: the plan is shown in full, the executor
   re-checks every item against the current state before touching it, and a
   whitelist or a protected branch stops the run.
+- **Inventories macOS simulators** through `simctl`: runtimes and devices, their
+  logical sizes, last use, and whether a device is booted. A booted, recently used,
+  or unknown-age item is Unsafe. Deletion is a separate, explicit action through
+  `simctl` and is permanent; it never enters the Trash path.
+- **Inventories one tool directory and cleans only proven caches**: a Safe child
+  with a valid `CACHEDIR.TAG` can move to the system Trash. Session, transcript,
+  memory, credential, and evidence directories are omitted; unknown children stay
+  read-only.
+- **Inventories Docker and removes only selected stopped containers**:
+  `docker system df` remains the aggregate report, while `docker ps -a` lists
+  individual containers. `docker rm` is offered only for explicitly selected
+  stopped containers and is permanent; images, volumes, build cache, and
+  `docker system prune` are not wired.
+- **Inventories virtual machines and moves explicitly selected items to the
+  Trash**: choose a folder, then select a VM bundle or standard disk-image format.
+  A selected item moves only after a shutdown acknowledgement and a fresh metadata
+  check; a recognised extension alone is never a deletion decision.
 - **Keeps an audit log** of every deletion and every action, on the machine, in
   plain text. It is never uploaded.
+
+### Scope
+
+Today the app ships eight cleanup paths: Git worktrees (including whole-clone
+removal), repository build artifacts, tagged build caches, known system and
+package-manager caches, macOS simulator runtimes and devices, Safe tagged
+tool-data caches, explicitly selected stopped Docker containers, and explicitly
+selected VM bundles or disk images. Docker's aggregate report, images, volumes,
+build cache, and unknown tool-data rows remain read-only; every VM row requires
+explicit selection. A cleanup path is added
+only when ownership and regenerability can be proven from a standard marker, an
+official tool cache location, a native tool API, or explicit user configuration;
+the app does not hardcode an agent's private directory layout. Session histories,
+transcripts, credentials, documents, and other evidence are never cache records.
+General OS caches and administrator-owned assets remain out of scope.
 
 ### Nothing leaves the machine
 
@@ -146,6 +188,12 @@ These are the rules the code is written around, and the tests assert them:
 - A worktree is removed through Git's worktree API (gix) and is permanent; the
   branch ref remains. Its metadata is pruned afterwards. No raw directory delete
   is used.
+- Simulator runtimes and devices are deleted through `simctl` only, after their own
+  re-check; the plan says that the action is permanent and cannot be restored.
+- Tool data, Docker, and VM pages separate inventory from cleanup: unknown tool
+  rows and Docker aggregate/image/volume/build-cache rows have no checkbox; VM
+  items require explicit selection and a shutdown acknowledgement; stopped Docker
+  container removal is permanent and explicitly confirmed.
 - A whole clone is never deleted in place. It can leave only through the separate
   whole-clone removal action, which removes its Safe linked worktrees through Git and
   then moves the complete clone to the system Trash. The main worktree remains
