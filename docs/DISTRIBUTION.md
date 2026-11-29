@@ -89,7 +89,7 @@ browser preview.
 
 | Channel | State on 2026-11-29 | Next action |
 |---|---|---|
-| Direct GitHub | v0.5.1 is the current release; the default build keeps the D25 update path | none |
+| Direct GitHub | v0.5.1 tag is cut; its draft release is waiting for the manual checks, and v0.4.0 is still the last published release | run the release checks, then publish the v0.5.1 draft |
 | Mac App Store | submitted for review before the channel split; the submitted binary is unchanged by this source | confirm the submitted binary's update behavior; build every later version with the `mas` channel, as in `docs/MAS.md` |
 | Microsoft Store | Store config, the unsigned CI build step and the channel-aware update path are ready; no signed Store package or submission is recorded in this repository | Authenticode-sign the package, host an immutable URL, submit it in Partner Center, and run WACK plus the clean-machine checks |
 
@@ -120,6 +120,17 @@ browser preview.
   the browser preview.
 - Added tests for the direct, MAS and Microsoft Store paths, plus D33 and this
   file.
+
+### 2026-11-29 — 0.5.1 release draft
+
+- Merged PR #12 and cut the 0.5.0 tag; its draft was discarded because the first
+  release-asset pass omitted the Windows updater key from `latest.json`.
+- Fixed `scripts/release-assets.mjs`: when Tauri emits only the normal NSIS
+  installer, the signed bytes are published under both the installer and updater
+  names. The v0.5.1 tag and draft were cut with that fix.
+- Added `docs/MAS.md` and the 0.5.1 version bump. The v0.5.1 draft now has the
+  macOS, Windows and `latest.json` assets; publishing waits for the manual checks
+  in `docs/RELEASE.md`.
 
 ### Open
 
