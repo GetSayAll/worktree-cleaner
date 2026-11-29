@@ -17,13 +17,16 @@
 
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** The name every artifact carries, so two platforms never collide in a release. */
+/** The name every artifact carries, so platforms and channels never collide in a release. */
 function artifactName(version, platform, arch, kind) {
   const slug = platform === "darwin" ? "macos" : "windows";
-  return `Worktree-Cleaner_${version}_${slug}_${arch}${kind}`;
+  if (platform === "darwin") {
+    return `Worktree-Cleaner_${version}_${slug}_${arch}${kind.updater ? ".app.tar.gz" : ".dmg"}`;
+  }
+  return `Worktree-Cleaner_${version}_${slug}_${arch}${kind.updater ? "-updater-setup.exe" : "-setup.exe"}`;
 }
 
 /**
@@ -49,27 +52,36 @@ export function listFiles(dir) {
 }
 
 /**
- * What a file is, from its name.
+ * What a file is, from its name and its place in the bundle directory.
  *
  * `updater` is the archive the updater downloads; `installer` is what a person
- * downloads. The macOS updater archive is a universal binary, so it is published
- * under both Apple-silicon and Intel keys — the running process asks for the key
- * of its own architecture, and one universal file answers both.
+ * downloads. Tauri builds the NSIS updater in `nsis-updater/` and forces that
+ * copy to use the WebView2 bootstrapper, so the two `-setup.exe` files must not
+ * be treated as one artifact. The macOS updater archive is a universal binary,
+ * so it is published under both Apple-silicon and Intel keys — the running
+ * process asks for the key of its own architecture, and one universal file
+ * answers both.
  */
-export function classify(fileName) {
+export function classify(fileName, relativePath = "") {
   if (fileName.endsWith(".app.tar.gz")) return { suffix: ".app.tar.gz", updater: true };
   if (fileName.endsWith(".dmg")) return { suffix: ".dmg", updater: false };
-  if (fileName.endsWith("-setup.exe")) return { suffix: "-setup.exe", updater: true };
+  if (fileName.endsWith("-setup.exe")) {
+    const segments = relativePath.split(/[\\/]/);
+    return { suffix: "-setup.exe", updater: segments.includes("nsis-updater") };
+  }
   return null;
 }
 
-/** The platform and architecture a collected artifact name carries. */
+/** The platform, architecture and channel an artifact name carries. */
 export function parseArtifactName(name) {
-  const match = name.match(/_(macos|windows)_([a-z0-9_]+)(?:\.app\.tar\.gz|\.dmg|-setup\.exe)$/);
+  const match = name.match(
+    /_(macos|windows)_([a-z0-9_]+)(?:\.app\.tar\.gz|\.dmg|-updater-setup\.exe|-setup\.exe)$/
+  );
   if (!match) return null;
   return {
     platform: match[1] === "macos" ? "darwin" : "windows",
-    arch: match[2]
+    arch: match[2],
+    updater: name.endsWith(".app.tar.gz") || name.endsWith("-updater-setup.exe")
   };
 }
 
@@ -98,9 +110,9 @@ export function collectArtifacts({ bundleDir, outDir, version, platform, arch })
   for (const file of files) {
     const name = basename(file);
     if (name.endsWith(".sig")) continue; // copied with its artifact below
-    const kind = classify(name);
+    const kind = classify(name, relative(bundleDir, file));
     if (!kind) continue;
-    const target = join(outDir, artifactName(version, platform, arch, kind.suffix));
+    const target = join(outDir, artifactName(version, platform, arch, kind));
     mkdirSync(outDir, { recursive: true });
     cpSync(file, target);
     copied.push(target);
@@ -128,7 +140,7 @@ export function buildManifest({ dir, version, tag, repo, notes = "", pubDate }) 
     const name = basename(file);
     if (name.endsWith(".sig")) continue;
     const parsed = parseArtifactName(name);
-    if (!parsed) continue;
+    if (!parsed || !parsed.updater) continue;
     const signatureFile = `${file}.sig`;
     if (!existsSync(signatureFile)) continue;
     const signature = readFileSync(signatureFile, "utf8").trim();

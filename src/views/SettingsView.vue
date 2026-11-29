@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { DISTRIBUTION_CHANNEL } from "../channel";
 import { history, refreshHistory, settings } from "../state";
 import { homePath } from "../format";
 import { LOCALES, messages } from "../i18n";
@@ -114,6 +115,25 @@ async function onClearLog() {
 
 // ---- updates ----------------------------------------------------------------
 
+/** Whether the store that installed this build owns its updates. */
+const updatesManaged = DISTRIBUTION_CHANNEL === "mas";
+
+/** A browser preview has no feed; a managed build must not contact one. */
+const canCheckForUpdates = desktop && !updatesManaged;
+
+/**
+ * What the update row says about where a check goes.
+ *
+ * Direct and Microsoft Store EXE/MSI builds check GitHub; the Mac App Store
+ * build is updated by the App Store and makes no request. Read at render time
+ * so a language change is picked up.
+ */
+const updateHint = computed(() => {
+  if (DISTRIBUTION_CHANNEL === "mas") return messages.update.masHint;
+  if (DISTRIBUTION_CHANNEL === "microsoft-store") return messages.update.storeHint;
+  return messages.update.hint;
+});
+
 /**
  * What the update path is doing, in one sentence.
  *
@@ -126,6 +146,8 @@ const updateStatus = computed(() => {
   switch (updateState.phase) {
     case "unsupported":
       return copy.desktopOnly;
+    case "managed":
+      return copy.managed;
     case "checking":
       return copy.checking;
     case "available":
@@ -351,11 +373,11 @@ const updateNotes = computed(() => updateState.notes ?? "");
       <div class="setting-row">
         <div class="setting-row__label">
           <div class="setting-row__name">{{ messages.update.currentVersion }}</div>
-          <div class="setting-row__hint">{{ messages.update.hint }}</div>
+          <div class="setting-row__hint">{{ updateHint }}</div>
         </div>
         <div class="setting-row__control row-wrap">
           <span class="badge badge--neutral">v{{ APP_VERSION }}</span>
-          <button class="btn" :disabled="isBusy()" @click="checkForUpdates()">
+          <button v-if="canCheckForUpdates" class="btn" :disabled="isBusy()" @click="checkForUpdates()">
             {{ messages.update.check }}
           </button>
           <button

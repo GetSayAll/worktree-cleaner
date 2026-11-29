@@ -15,13 +15,20 @@ publishes.** A release that nobody installed is not a release.
 |---|---|
 | Trigger | a tag `v<version>`, pushed to `main` |
 | Build | `.github/workflows/release.yml` |
-| Artifacts | `Worktree-Cleaner_<version>_macos_universal.dmg`, `Worktree-Cleaner_<version>_macos_universal.app.tar.gz` (+ `.sig`), `Worktree-Cleaner_<version>_windows_x86_64-setup.exe` (+ `.sig`), `latest.json`, `SHA256SUMS` |
+| Store package | `pnpm tauri:build:store` on Windows, signed before submission; see `docs/MICROSOFT_STORE.md` |
+| Artifacts | `Worktree-Cleaner_<version>_macos_universal.dmg`, `Worktree-Cleaner_<version>_macos_universal.app.tar.gz` (+ `.sig`), `Worktree-Cleaner_<version>_windows_x86_64-setup.exe`, `Worktree-Cleaner_<version>_windows_x86_64-updater-setup.exe` (+ `.sig`), `latest.json`, `SHA256SUMS` |
 | Release | a **draft** on the Releases page; publishing it is a manual step |
 | Update | the app checks `latest.json` at launch, names the version it found, and installs it on request (D25) |
 
 The macOS build is universal: one archive answers for Apple silicon and for
 Intel. The updater asks for the key of the architecture it runs on, and the
 manifest publishes the same file under both keys.
+
+The Windows `-setup.exe` in the GitHub release is the normal bootstrapper
+installer. The Store package is a second normal build with the offline WebView2
+installer, described in `docs/MICROSOFT_STORE.md`; it is not the GitHub asset.
+The `-updater-setup.exe` is the smaller package the updater downloads; its `.sig`
+is the one `latest.json` publishes.
 
 ---
 
@@ -42,7 +49,8 @@ every update signed with another, so the users of that build would have to
 reinstall by hand. If the key is lost, the update path is over for the builds
 that carry it.
 
-The private key goes into the repository as a secret, and nowhere else:
+The private key goes into the repository's GitHub Actions secret store, and
+nowhere else:
 
 ```bash
 gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/worktree-cleaner.key
@@ -93,24 +101,28 @@ unsigned, and Gatekeeper refuses it on every machine but the one that made it.
 The Windows build needs Rust with the MSVC toolchain, Node/pnpm, and CMake: the
 vendored libgit2 is built from C. Tauri downloads NSIS for the `nsis` target. CI
 builds an unsigned installer on every change; the release job supplies the updater
-key, and code signing is the remaining external prerequisite.
+key, and code signing is the remaining external prerequisite for the Store.
 
 Windows Defender SmartScreen warns about an unsigned installer, and the warning
-is the difference between "install it" and "do not install this". A signing
-certificate is bought from a certificate authority; this repository does not
-have one yet, and the workflow does not require it to produce a working
-installer.
+is the difference between "install it" and "do not install this". For a Microsoft
+Store submission, signing is not optional: Store policy 10.2.9 requires the
+installer and every PE file inside it to be signed by a certificate authority in
+the Microsoft Trusted Root Program. The Tauri updater `.sig` is a minisign
+signature for the update feed; it is not Authenticode.
 
-To use one, either
+To sign, either
 
-- put it in the Windows certificate store on the runner and set
-  `bundle.windows.certificateThumbprint` in `src-tauri/tauri.windows.conf.json`,
-  or
+- put the certificate in the Windows certificate store on the runner and set
+  `bundle.windows.certificateThumbprint` in the active Windows config, or
 - use a signing service and set `bundle.windows.signCommand`.
 
-Both are documented under `bundle > windows` in the Tauri configuration
-reference. Until then, the Windows installer works and says nothing about who
-published it.
+Tauri signs the application binary, the installer and the uninstaller. Verify the
+result with `signtool verify /pa /all` before uploading it. Sign the direct and
+updater Windows builds with the same identity as the Store build: a
+Store-installed app updates through the GitHub feed, and it must not replace a
+signed binary with an unsigned one. The Store-specific build, signing and
+submission checklist is in `docs/MICROSOFT_STORE.md`. Until a Windows certificate
+exists, the GitHub installer works, but a Store submission cannot be certified.
 
 ---
 
@@ -204,11 +216,13 @@ values in logs, and a `pull_request` run of this repository cannot read the
 | `RELEASE_CREDENTIALS_DEPLOY_KEY` | read-only deploy key for the credential repository |
 | `APPLE_SIGNING_MATCH_DEPLOY_KEY` | read-only deploy key for the Match storage |
 | `RELEASE_AGE_IDENTITY` | the age identity of this repository's CI recipient |
+| `NOTARY_KEY_ID` | the App Store Connect notary key id |
+| `NOTARY_ISSUER_ID` | the App Store Connect notary issuer id |
 | `TAURI_SIGNING_PRIVATE_KEY` | the updater key of §2.1 — required, see below |
 
 The credential repository holds one ciphertext pair per consumer, encrypted to
 that consumer's recipient: the release Mac's pair, the original CI pair, and now
-`AuthKey_JG5HB3CLJ3.p8.worktree-cleaner.age` plus
+`AuthKey_<key-id>.p8.worktree-cleaner.age` plus
 `match-password.worktree-cleaner.age` for this repository. A compromised or
 retired consumer is removed by deleting its pair and its recipient, without
 re-encrypting anything for the others.
@@ -223,6 +237,8 @@ from the `.sig` the build produced.
 gh secret set RELEASE_AGE_IDENTITY --env mac-release < /path/to/ci-age-identity.txt
 gh secret set RELEASE_CREDENTIALS_DEPLOY_KEY --env mac-release < /path/to/credentials_deploy_key
 gh secret set APPLE_SIGNING_MATCH_DEPLOY_KEY --env mac-release < /path/to/match_deploy_key
+gh secret set NOTARY_KEY_ID --env mac-release < /path/to/notary_key_id.txt
+gh secret set NOTARY_ISSUER_ID --env mac-release < /path/to/notary_issuer_id.txt
 gh secret set TAURI_SIGNING_PRIVATE_KEY --env windows-release < ~/.tauri/worktree-cleaner.key
 ```
 
@@ -236,6 +252,12 @@ updater key to sign its installer and nothing else the release holds, so the
 Apple credentials stay readable only by the macOS job. A job without an
 environment sees no secrets at all: the bundle step then stops with *"A public
 key has been found, but no private key"* and the publish job never runs.
+
+The Windows release job still needs the updater key for the direct and updater
+packages. The Store package needs the Windows code-signing identity instead; it
+does not carry a Tauri updater signature. That identity is not configured yet;
+`docs/MICROSOFT_STORE.md` lists what it has to provide. The Mac App Store and
+Microsoft Store environments are listed in `docs/DISTRIBUTION.md`.
 
 Two properties of this route are worth knowing before the first run:
 
@@ -287,9 +309,14 @@ release, and each one has caught something.
 
 ### 4.2 The Windows app
 
-The Windows CI job uploads its unsigned debug installer as
+The Windows CI job uploads its unsigned Store installer as
 `windows-installer-unsigned`; use that one for the checks below before a tag, and
-repeat them on the signed installer from the draft release.
+repeat them on the signed Store installer before submitting it.
+
+The draft release also carries the direct Windows installer. Run the install,
+Recycle Bin, scan, path and silent-uninstall checks on that file too. It uses the
+WebView2 bootstrapper, so the offline-runtime check is Store-only; `signtool`
+also applies to the Store package until the direct build is Authenticode-signed.
 
 - [ ] Download the `.exe`, install it as the current user, and run it. **No
       terminal window opens** — not at the end of the installation, where the
@@ -305,6 +332,18 @@ repeat them on the signed installer from the draft release.
       build tool or antivirus produces a stated `cannot_verify`, not a crash.
 - [ ] A repository path longer than 260 characters is handled, or the app reports
       the path as unusable instead of failing silently.
+- [ ] Run the installer with `/S` on a standard-user account: it finishes without
+      a window and without a UAC prompt.
+- [ ] Install on an offline machine that has no WebView2 runtime; the app opens
+      after the bundled runtime is installed.
+- [ ] **Apps & features** shows `Worktree Cleaner`, publisher `GetSayAll`, and the
+      release version.
+- [ ] Uninstall silently. The install directory, the Start menu shortcut and the
+      app data under `%LOCALAPPDATA%\Worktree Cleaner`,
+      `%LOCALAPPDATA%\com.getsayall.worktree-cleaner` and
+      `%APPDATA%\com.getsayall.worktree-cleaner` are gone.
+- [ ] `signtool verify /pa /all` accepts the Store installer and every PE file in
+      the installed directory.
 
 ### 4.3 The update path
 
@@ -325,8 +364,31 @@ repeat them on the signed installer from the draft release.
       `https://github.com/GetSayAll/worktree-cleaner/releases/latest/download/latest.json`
       and carries the three platform keys: `darwin-aarch64`, `darwin-x86_64`,
       `windows-x86_64`.
+- [ ] The Windows URL in `latest.json` names `-updater-setup.exe`, not either
+      `-setup.exe` (the GitHub download or the Store package).
 - [ ] The entry in `CHANGELOG.md` names what changed and what had to be done by
       the reader, if anything.
+
+### 5.1 The Microsoft Store package
+
+The Store submission is a separate delivery of the same application; it does
+not replace the draft release. `docs/MICROSOFT_STORE.md` has the account, signing
+and listing checklist. For each release:
+
+- [ ] Bump the version and build the Store package with
+      `pnpm tauri:build:store` on a Windows machine after the signing identity is
+      configured.
+- [ ] Confirm the build reports the `microsoft-store` channel; it still checks
+      the GitHub feed and says so in Settings.
+- [ ] Sign it and run `signtool verify /pa /all` on the installer and installed
+      PE files.
+- [ ] Upload the signed Store `-setup.exe` (the offline WebView2 build) to a
+      versioned, immutable HTTPS URL. Never upload `-updater-setup.exe` or the
+      GitHub bootstrapper build as the Store package.
+- [ ] In Partner Center, submit the new package URL with installer parameters
+      `/S`, architecture `x64`, and the supported languages.
+- [ ] Install the certified Store build on a clean Windows machine and run the
+      checks in §4.2 and §4.3.
 
 ---
 
@@ -334,11 +396,11 @@ repeat them on the signed installer from the draft release.
 
 | Command | What it covers |
 |---|---|
-| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, the release script |
+| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, and the release and Store config scripts |
 | `pnpm lint:rust` | `cargo fmt --check` and `cargo clippy --workspace --all-targets` |
 | `pnpm build` | `vue-tsc --noEmit` and the production build |
 | `pnpm test:layout` | the page grid in a real browser |
 | `pnpm test:theme` | the light and dark palettes in a real browser |
 
 `.github/workflows/ci.yml` runs all five, plus a Windows compile and an unsigned
-NSIS installer build, on every push and every pull request.
+Store NSIS installer build, on every push and every pull request.

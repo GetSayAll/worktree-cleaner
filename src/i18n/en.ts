@@ -1245,6 +1245,11 @@ export const en = {
     status: "Status",
     currentVersion: "Installed version",
     hint: "The app checks for a newer version when it starts; the request carries nothing about you or your files",
+    storeHint:
+      "Microsoft Store does not update this app automatically; it checks the project's GitHub Releases feed",
+    masHint:
+      "The App Store installs updates for this build; the app does not contact the release feed",
+    managed: "Updates are delivered by the App Store",
     check: "Check for updates",
     checking: "Checking for updates…",
     upToDate: "This is the latest version",
