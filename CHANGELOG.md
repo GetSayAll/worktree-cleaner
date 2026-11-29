@@ -3,6 +3,16 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] — 2026-11-29
+
+### Fixed
+
+- **Windows updates are included in the release feed.** Tauri's current NSIS
+  build produces the signed updater as the normal `-setup.exe` rather than a
+  separate `nsis-updater` file. The release script now publishes that signed
+  artifact under both the installer and updater names, so `latest.json` keeps its
+  `windows-x86_64` entry and Windows users can update.
+
 ## [0.5.0] — 2026-11-29
 
 ### Changed

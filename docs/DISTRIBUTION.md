@@ -89,7 +89,7 @@ browser preview.
 
 | Channel | State on 2026-11-29 | Next action |
 |---|---|---|
-| Direct GitHub | v0.5.0 is the current release; the default build keeps the D25 update path | none |
+| Direct GitHub | v0.5.1 is the current release; the default build keeps the D25 update path | none |
 | Mac App Store | submitted for review before the channel split; the submitted binary is unchanged by this source | confirm the submitted binary's update behavior; build every later version with the `mas` channel, as in `docs/MAS.md` |
 | Microsoft Store | Store config, the unsigned CI build step and the channel-aware update path are ready; no signed Store package or submission is recorded in this repository | Authenticode-sign the package, host an immutable URL, submit it in Partner Center, and run WACK plus the clean-machine checks |
 
