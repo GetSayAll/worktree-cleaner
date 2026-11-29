@@ -51,6 +51,31 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   extension alone is never a deletion decision; a native in-use check remains
   open.
 
+## [0.5.1] — 2026-11-29
+
+### Fixed
+
+- **Windows updates are included in the release feed.** Tauri's current NSIS
+  build produces the signed updater as the normal `-setup.exe` rather than a
+  separate `nsis-updater` file. The release script now publishes that signed
+  artifact under both the installer and updater names, so `latest.json` keeps its
+  `windows-x86_64` entry and Windows users can update.
+
+## [0.5.0] — 2026-11-29
+
+### Changed
+
+- **Update checks follow the distribution channel.** The direct GitHub build and
+  the Microsoft Store EXE/MSI build check the project's release feed; the Mac App
+  Store build makes no update request and is updated by the App Store. The channel
+  is baked into the bundle, so Settings shows the right source and hides the check
+  button where the store owns updates.
+- **The Microsoft Store package is prepared.** The Windows store build uses the
+  offline WebView2 installer, a quiet per-user install, no language dialog, and a
+  silent-uninstall hook; the release tooling keeps the Store installer separate
+  from the signed updater installer. Store users still update through the GitHub
+  release feed, because Microsoft Store does not update EXE/MSI apps.
+
 ## [0.4.0] — 2026-11-28
 
 ### Changed

@@ -54,7 +54,7 @@ when the language changes. `locale.test.ts` fails if a table's keys differ.
 | a deletion guard | `crates/worktree-core/src/path.rs` | D10, product plan §6.4 |
 | the worktree verdict | `crates/worktree-core/src/worktree.rs` | D2, D3 |
 | the artifact verdict, or the recognised directory names | `crates/worktree-core/src/artifact.rs` | D7, D8 |
-| a new cleanup surface, or a change to one surface's evidence rule | its own module under `crates/worktree-core/src/`, the surface table and priority in `docs/PRODUCT_PLAN.md` §1.1–§1.4, and `src/types.ts` | D33 — separate records, plan, re-check and executor; no surface reads another's records and no vendor layout is assumed |
+| a new cleanup surface, or a change to one surface's evidence rule | its own module under `crates/worktree-core/src/`, the surface table and priority in `docs/PRODUCT_PLAN.md` §1.1–§1.4, and `src/types.ts` | D34 — separate records, plan, re-check and executor; no surface reads another's records and no vendor layout is assumed |
 | executing a plan | `crates/worktree-core/src/cleanup.rs` | D5, D6, D11, D14, D18 |
 | the audit log | `crates/worktree-core/src/log.rs` | D15 |
 | a disk-hygiene rule, the state it reports, or what it reads | `crates/worktree-core/src/hygiene.rs` **and** the rule table in `docs/DISK_HYGIENE.md`, in both languages | D24 — the audit is advisory and never reaches a deletion decision. The Rust test compiles the policy document in and fails when the rule list drifts |
@@ -65,6 +65,8 @@ when the language changes. `locale.test.ts` fails if a table's keys differ.
 | what a list row shows, page width, or table columns | `src/styles.css`, and the row markup in `src/views/*.vue` (`item-row` for the list pages, `cell-*` for the two tables left) | §7 decisions 5 and 6 — `pnpm test:layout` checks margins, row fit and name wrapping in a real browser |
 | what the UI does with scan or execution results | `src/state.ts`, through `src/platform.ts` | §2 — the front end never re-makes a decision (D9) |
 | the update path, the release feed, or the updater key | `src/update.ts`, `src-tauri/tauri.conf.json` under `plugins.updater`, and `scripts/release-assets.mjs` | D25 — the update check is the app's only network request, and the manifest is written from the signatures the build produced |
+| a distribution channel, or whether a channel checks for updates | `src/channel.ts`, `scripts/build-channel.mjs`, `src/update.ts`, and `docs/DISTRIBUTION.md` | D33 — the channel is baked into the bundle; MAS makes no request, while direct and Microsoft Store keep D25 |
+| a Mac App Store build or submission step | `docs/MAS.md`, `src/channel.ts`, and `docs/DISTRIBUTION.md` | D33 — the App Store owns installation and updates; every MAS build must carry the `mas` channel |
 | a release step, a signing identity, or a manual check | `docs/RELEASE.md` and `.github/workflows/release.yml` | — a release is a draft until a person has installed it |
 
 ## The gate

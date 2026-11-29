@@ -110,7 +110,7 @@ describe("source tree rules", () => {
   });
 
   it("registers an execute command for every new cleanup surface", () => {
-    // D33's boundary is not only a flag in `surface.rs`: every cleanup surface
+    // D34's boundary is not only a flag in `surface.rs`: every cleanup surface
     // must have its own registered command, while an inventory without a cleanup
     // path must not acquire one by accident. The handler list is the authority
     // Tauri actually uses.

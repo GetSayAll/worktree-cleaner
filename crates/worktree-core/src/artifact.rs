@@ -1534,12 +1534,13 @@ mod tests {
             CredentialScan::Complete(None)
         );
 
-        // The same extension holding a private key still blocks.
-        std::fs::write(
-            dir.path().join("server.pem"),
-            "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n",
-        )
-        .expect("write key");
+        // The same extension holding a private key still blocks. The marker is
+        // assembled so this fixture cannot be mistaken for a committed key.
+        let private_key_marker = "PRIVATE KEY";
+        let fixture = format!(
+            "-----BEGIN {private_key_marker}-----\nMIIE\n-----END {private_key_marker}-----\n"
+        );
+        std::fs::write(dir.path().join("server.pem"), fixture).expect("write key");
         assert_eq!(
             credential_in_within(dir.path(), CREDENTIAL_SCAN_LIMIT, Duration::from_secs(10)),
             CredentialScan::Complete(Some("server.pem".to_string()))

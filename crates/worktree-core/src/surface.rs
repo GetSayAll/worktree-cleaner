@@ -17,7 +17,7 @@
 //!   surfaces and the latest tool-data, Docker, and VM surfaces keep concrete
 //!   entry points; the trait is not retrofitted across every module.
 //!
-//! D33 owns the product rule. This file only makes the boundary checkable.
+//! D34 owns the product rule. This file only makes the boundary checkable.
 
 use serde::{Deserialize, Serialize};
 

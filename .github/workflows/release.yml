@@ -19,6 +19,8 @@
 #   RELEASE_CREDENTIALS_DEPLOY_KEY   read-only deploy key for the credential repository
 #   APPLE_SIGNING_MATCH_DEPLOY_KEY   read-only deploy key for the Match storage
 #   RELEASE_AGE_IDENTITY             age identity of this repository's CI recipient
+#   NOTARY_KEY_ID                    App Store Connect notary key id
+#   NOTARY_ISSUER_ID                 App Store Connect notary issuer id
 #   TAURI_SIGNING_PRIVATE_KEY        the updater key; the first release needs it,
 #                                    because the app checks for updates at launch
 #
@@ -53,8 +55,6 @@ jobs:
       RELEASE_CREDENTIALS_COMMIT: c1885f62ed175b6f28bd61d3232377ce594e4fd4
       MATCH_REPO: HD838A/apple-signing-match
       MATCH_COMMIT: 2e271768593821611c54f3d1b376f39e503f53be
-      NOTARY_KEY_ID: JG5HB3CLJ3
-      NOTARY_ISSUER_ID: a93df79e-a999-45de-95da-daf9b09bd6f0
     steps:
       # A dispatch rebuilds a tag, so the build uses the tagged commit rather
       # than whatever the default branch has become since.
@@ -163,11 +163,16 @@ jobs:
       # Tauri looks for the notary key while it bundles and notarizes the app,
       # so the key is decrypted once, here, and lives for the rest of the job.
       - name: Decrypt the notary key
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           set -euo pipefail
+          : "${NOTARY_KEY_ID:?NOTARY_KEY_ID is not configured in the mac-release environment}"
+          : "${NOTARY_ISSUER_ID:?NOTARY_ISSUER_ID is not configured in the mac-release environment}"
           key="$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8"
           age -d -i "$AGE_IDENTITY_FILE" -o "$key" \
-            .private-release/remotemic-notary-secrets/AuthKey_JG5HB3CLJ3.p8.worktree-cleaner.age
+            ".private-release/remotemic-notary-secrets/AuthKey_${NOTARY_KEY_ID}.p8.worktree-cleaner.age"
           chmod 600 "$key"
           {
             echo "APPLE_API_KEY=$NOTARY_KEY_ID"
@@ -177,15 +182,17 @@ jobs:
 
       - name: Build, sign, notarize and collect
         env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           # Match clones the pinned local checkout instead of reaching GitHub
           # again, and the ciphertexts are the ones this repository's CI
           # recipient can open.
           MATCH_GIT_URL: file://${{ github.workspace }}/.private-release/apple-signing-match
-          P8_ENCRYPTED_FILE: ${{ github.workspace }}/.private-release/remotemic-notary-secrets/AuthKey_JG5HB3CLJ3.p8.worktree-cleaner.age
           MATCH_PASSWORD_ENCRYPTED_FILE: ${{ github.workspace }}/.private-release/remotemic-notary-secrets/match-password.worktree-cleaner.age
         run: |
           set -euo pipefail
+          P8_ENCRYPTED_FILE="$GITHUB_WORKSPACE/.private-release/remotemic-notary-secrets/AuthKey_${NOTARY_KEY_ID}.p8.worktree-cleaner.age"
+          export P8_ENCRYPTED_FILE
           ALLOW_ISOLATED_RELEASE_KEYCHAIN=1 \
             .private-release/remotemic-notary-secrets/run-with-isolated-release-keychain.sh -- \
             ./scripts/release-macos-dmg.sh --skip-gate --updater

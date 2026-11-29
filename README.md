@@ -81,8 +81,9 @@ install it:
 | macOS (Apple silicon and Intel) | `Worktree-Cleaner_<version>_macos_universal.dmg` | Open it and drag the app into **Applications** |
 | Windows | `Worktree-Cleaner_<version>_windows_x86_64-setup.exe` | Run it; it installs for the current user and needs no administrator rights |
 
-Windows 10 and 11 include WebView2; the installer downloads the runtime when a
-machine does not have it. There is no Git runtime to install and no server to run.
+Windows 11 includes WebView2, and most Windows 10 machines have it; the installer
+downloads the runtime when a machine does not have it. There is no Git runtime to
+install and no server to run.
 
 ### Git is built in
 
@@ -224,10 +225,12 @@ pnpm lint:rust     # cargo fmt --check and cargo clippy
 pnpm build         # the production front end
 pnpm tauri dev     # the desktop app, with hot reload
 pnpm tauri build   # the installers
+pnpm tauri:build:store  # the Windows Store package (run on Windows)
 ```
 
 `docs/RELEASE.md` has the release process: the signing identities, the
 repository secrets, the manual checks, and the order they have to happen in.
+`docs/MICROSOFT_STORE.md` covers the Store package, signing and submission.
 
 ---
 
@@ -256,6 +259,9 @@ are made in every form the project ships.
 | `docs/DEV_CONTRACT.md` | the development constraints and the acceptance criteria |
 | `docs/DISK_HYGIENE.md` | the disk-hygiene policy the audit implements |
 | `docs/RELEASE.md` | how a release is cut, signed and published |
+| `docs/DISTRIBUTION.md` | the one-source, three-channel build and secret model |
+| `docs/MAS.md` | how the Mac App Store build is signed, uploaded and submitted |
+| `docs/MICROSOFT_STORE.md` | how the Windows build is prepared for Microsoft Store review |
 | `docs/WORKTREE_TRIAGE.md` | how a worktree is judged |
 | `ATTRIBUTION.md` | the bundled typefaces and what they are licensed under |
 
