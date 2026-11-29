@@ -49,7 +49,8 @@ every update signed with another, so the users of that build would have to
 reinstall by hand. If the key is lost, the update path is over for the builds
 that carry it.
 
-The private key goes into the repository as a secret, and nowhere else:
+The private key goes into the repository's GitHub Actions secret store, and
+nowhere else:
 
 ```bash
 gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/worktree-cleaner.key
@@ -215,11 +216,13 @@ values in logs, and a `pull_request` run of this repository cannot read the
 | `RELEASE_CREDENTIALS_DEPLOY_KEY` | read-only deploy key for the credential repository |
 | `APPLE_SIGNING_MATCH_DEPLOY_KEY` | read-only deploy key for the Match storage |
 | `RELEASE_AGE_IDENTITY` | the age identity of this repository's CI recipient |
+| `NOTARY_KEY_ID` | the App Store Connect notary key id |
+| `NOTARY_ISSUER_ID` | the App Store Connect notary issuer id |
 | `TAURI_SIGNING_PRIVATE_KEY` | the updater key of §2.1 — required, see below |
 
 The credential repository holds one ciphertext pair per consumer, encrypted to
 that consumer's recipient: the release Mac's pair, the original CI pair, and now
-`AuthKey_JG5HB3CLJ3.p8.worktree-cleaner.age` plus
+`AuthKey_<key-id>.p8.worktree-cleaner.age` plus
 `match-password.worktree-cleaner.age` for this repository. A compromised or
 retired consumer is removed by deleting its pair and its recipient, without
 re-encrypting anything for the others.
@@ -234,6 +237,8 @@ from the `.sig` the build produced.
 gh secret set RELEASE_AGE_IDENTITY --env mac-release < /path/to/ci-age-identity.txt
 gh secret set RELEASE_CREDENTIALS_DEPLOY_KEY --env mac-release < /path/to/credentials_deploy_key
 gh secret set APPLE_SIGNING_MATCH_DEPLOY_KEY --env mac-release < /path/to/match_deploy_key
+gh secret set NOTARY_KEY_ID --env mac-release < /path/to/notary_key_id.txt
+gh secret set NOTARY_ISSUER_ID --env mac-release < /path/to/notary_issuer_id.txt
 gh secret set TAURI_SIGNING_PRIVATE_KEY --env windows-release < ~/.tauri/worktree-cleaner.key
 ```
 

@@ -143,12 +143,15 @@ values may:
 Use protected GitHub Environments, restricted to release tags and with a
 required reviewer:
 
-- `mac-release` — Developer ID, notary key, updater private key
+- `mac-release` — Developer ID, notary key, notary key id/issuer, updater private key
 - `mas-release` — Apple Distribution, MAS provisioning profile, App Store
   Connect API key
 - `windows-release` — updater private key for the direct Windows build
 - `microsoft-store-release` — Authenticode identity, and Partner Center
   credentials only if submission is automated
+
+The notary key id and issuer id are environment secrets, not source values; the
+workflow derives the encrypted `.p8` name from the key id at runtime.
 
 Do not give the Microsoft Store job the updater or Apple keys. Do not give the
 MAS job the Developer ID or updater keys. Pull requests never receive these
