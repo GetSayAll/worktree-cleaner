@@ -34,6 +34,9 @@ Settings shows no check button. The binary currently in review was submitted
 before the channel split; source edits cannot change it. Verify the submitted
 binary's update behavior, and build every later version with the `mas` channel.
 The build, signing, upload and submission checklist is in `docs/MAS.md`.
+`scripts/mas-build.sh` is the repository entry point; it takes the App Store
+marketing version and build number as inputs, because the App Store line can be
+ahead of the direct GitHub release.
 
 ### Microsoft Store
 

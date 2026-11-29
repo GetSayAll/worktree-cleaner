@@ -1,10 +1,12 @@
 // The version this build was made from.
 //
-// One number, one source: `package.json`. The build injects it (see
-// `vite.config.ts`), so the version on screen, the version in the bundle and the
-// version the updater compares against are the same one. A literal written into a
-// message table would drift the moment a release was cut, and the drift would
-// only show up as an update that never arrives.
+// Normal and direct builds use the one number in `package.json`. The Mac App
+// Store build can pass `VITE_APP_VERSION` because its App Store marketing line
+// may be ahead of the GitHub release line; the build injects that number into
+// both the front end and the bundle (see `vite.config.ts` and
+// `scripts/mas-build.sh`). A literal written into a message table would drift
+// the moment a release was cut, and the drift would only show up as an update
+// that never arrives.
 
 declare const __APP_VERSION__: string;
 

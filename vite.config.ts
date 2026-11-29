@@ -9,10 +9,16 @@ import vue from "@vitejs/plugin-vue";
  * the number in `Cargo.toml` and `tauri.conf.json` cannot drift apart: the build
  * takes it from the one file that is the source of truth. `src/version.ts` reads
  * it back through the `__APP_VERSION__` constant.
+ *
+ * The Mac App Store script sets `VITE_APP_VERSION` because its App Store
+ * marketing line can be ahead of the GitHub release line; the bundle and the
+ * Settings page must agree there too.
  */
 const pkg = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8")
 ) as { version: string };
+
+const version = process.env.VITE_APP_VERSION?.trim() || pkg.version;
 
 export default defineConfig({
   plugins: [vue()],
@@ -20,7 +26,7 @@ export default defineConfig({
   server: { port: 2430, strictPort: true },
   envPrefix: ["VITE_", "TAURI_"],
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version)
+    __APP_VERSION__: JSON.stringify(version)
   },
   build: {
     rollupOptions: {

@@ -1,9 +1,9 @@
 # Mac App Store release
 
 This is the App Store half of `docs/RELEASE.md`. It covers the build contract,
-the signing and upload checks, and the submission flow. The signing and
-packaging pipeline itself lives with the team's Apple credentials; it is not a
-GitHub Actions workflow in this repository.
+the signing and upload checks, and the submission flow. The build entry point is
+`scripts/mas-build.sh`; the certificates, profile and App Store Connect
+credentials still live outside the repository.
 
 The App Store owns installation and updates for this channel. The bundle must
 carry `VITE_APP_CHANNEL=mas`; then Settings hides the update check, and the app
@@ -26,33 +26,53 @@ DMG, not for this build.
 
 ## 2. Build
 
-Use the team's existing MAS packaging pipeline. The only new requirement from
-this repository is the channel:
+The repository entry point is `scripts/mas-build.sh`. It:
+
+- generates the App Store entitlements (App Sandbox, outbound networking and
+  user-selected file read/write);
+- copies and embeds the `MAC_APP_STORE` profile with mode `644`;
+- builds a universal Tauri app with the `mas` channel;
+- signs the app with the Apple Distribution identity;
+- creates and signs the `.pkg` with the Mac Installer Distribution identity;
+- verifies the bundle id, version, build number, entitlements, profile and
+  package signature.
+
+Required environment:
+
+| Variable | Value |
+|---|---|
+| `APPLE_TEAM_ID` | the Apple Developer team id |
+| `APPLE_SIGNING_IDENTITY` | `Apple Distribution: … (TEAMID)` |
+| `APPLE_INSTALLER_IDENTITY` | `3rd Party Mac Developer Installer: … (TEAMID)` |
+| `APPLE_PROVISIONING_PROFILE` | the active `MAC_APP_STORE` profile for this bundle id |
+| `MAS_VERSION` | App Store marketing version, for example `1.0.0` or `1.0.1` |
+| `BUILD_VERSION` | App Store build number, for example `3` |
+
+`MAS_VERSION` is the App Store line, not necessarily the `package.json`
+version used by the direct GitHub release. The script injects it into both the
+bundle and the front end so Settings and App Store Connect agree. Do not submit
+`0.5.1` as a new App Store version when App Store Connect already has `1.0.0`.
 
 ```bash
-# If the pipeline starts Tauri directly:
-node scripts/build-channel.mjs mas --config <mas-config>
-
-# If the pipeline invokes `pnpm build` itself, set the variable for the whole
-# process instead:
-VITE_APP_CHANNEL=mas <mas-build-command>
+APPLE_TEAM_ID="…" \
+APPLE_SIGNING_IDENTITY="Apple Distribution: …" \
+APPLE_INSTALLER_IDENTITY="3rd Party Mac Developer Installer: …" \
+APPLE_PROVISIONING_PROFILE="/path/to/Worktree-Cleaner.provisionprofile" \
+MAS_VERSION="1.0.0" \
+BUILD_VERSION="3" \
+scripts/mas-build.sh
 ```
 
-The variable must be present before the nested `pnpm build` runs. Tauri's
-`beforeBuildCommand` cannot set it from the MAS config.
-
-Build the signed `.app`, then package the App Store `.pkg` with the MAS signing
-identity and provisioning profile. The artifact should use the version in
-`package.json`, `src-tauri/tauri.conf.json` and the workspace `Cargo.toml`; set a
-new App Store Connect build number in the MAS pipeline, because a reused build
-number is rejected.
+The script never uploads, cancels a review or changes App Store Connect. The
+signed package is written under `release/mas/`; the app itself is under
+`target/<target>/release/bundle/macos/`.
 
 ## 3. Verify before upload
 
 - [ ] The bundle identifier is `com.getsayall.worktree-cleaner`.
 - [ ] `codesign --verify --deep --strict` accepts the `.app`.
-- [ ] `codesign -d --entitlements :-` shows the App Store entitlement set used
-      by the team's MAS pipeline.
+- [ ] `codesign -d --entitlements :-` shows the App Sandbox, outbound
+      networking and user-selected file access used by `scripts/mas-build.sh`.
 - [ ] `pkgutil --check-signature` accepts the `.pkg`.
 - [ ] The app opens on a clean Mac and Settings says **Updates are delivered by
       the App Store**.
@@ -67,23 +87,45 @@ build and will check the GitHub feed.
 
 ## 4. Upload and submit
 
-1. Create the new version in App Store Connect for the existing app record.
-2. Upload the signed `.pkg` with the team's upload key or Transporter.
-3. Wait for processing, add the build to TestFlight if the team wants a smoke
-   test, then attach it to the version.
-4. Fill in What's New, screenshots and review notes if they changed.
-5. Submit for review. The App Store delivers updates after approval; no GitHub
-   release or `latest.json` is needed for this channel.
+The existing `1.0.0` submission is not touched by the build script. Use
+`asc status --app 6839144373` before changing anything; do not cancel or replace
+a submission without an explicit decision to do so.
+
+For a new or replacement build:
+
+1. Build and verify the signed `.pkg` with `scripts/mas-build.sh`.
+2. Upload it with the App Store Connect CLI:
+   ```bash
+   asc builds upload \
+     --app 6839144373 \
+     --pkg "release/mas/Worktree-Cleaner-<version>-<build>.pkg" \
+     --version "<version>" \
+     --build-number "<build>" \
+     --wait
+   ```
+3. Attach it to the existing version or create the next version in App Store
+   Connect:
+   ```bash
+   asc versions attach-build \
+     --app 6839144373 \
+     --version "<version>" \
+     --platform MAC_OS \
+     --build-number "<build>" \
+     --wait
+   ```
+4. Use TestFlight for the smoke test, then submit the prepared version. The App
+   Store delivers updates after approval; no GitHub release or `latest.json` is
+   needed for this channel.
 
 The build already in review before the channel split cannot be changed by source
-edits. If it was built without `VITE_APP_CHANNEL=mas`, remove it from review or
-replace it after confirming the behavior; do not assume the channel change
-reached the submitted binary.
+edits. If it was built without `VITE_APP_CHANNEL=mas`, it still checks the
+GitHub feed; do not assume the channel change reached it.
 
 ## 5. Release checklist
 
-- [ ] The source tag is on `main` and matches the version in all manifests.
-- [ ] The MAS pipeline received `VITE_APP_CHANNEL=mas`.
+- [ ] The source commit is on `main`; the App Store marketing version is chosen
+      separately and matches `MAS_VERSION`.
+- [ ] `scripts/mas-build.sh` received `VITE_APP_CHANNEL=mas` through its wrapper.
 - [ ] The `.pkg` and `.app` signatures verify.
 - [ ] Settings shows App Store-managed updates and no check control.
 - [ ] The App Store Connect version and build number are correct.
