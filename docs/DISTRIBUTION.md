@@ -33,6 +33,7 @@ installation and updates, so this build makes no release-feed request and
 Settings shows no check button. The binary currently in review was submitted
 before the channel split; source edits cannot change it. Verify the submitted
 binary's update behavior, and build every later version with the `mas` channel.
+The build, signing, upload and submission checklist is in `docs/MAS.md`.
 
 ### Microsoft Store
 
@@ -88,8 +89,8 @@ browser preview.
 
 | Channel | State on 2026-11-29 | Next action |
 |---|---|---|
-| Direct GitHub | v0.4.0 is the current release; the default build keeps the D25 update path | none |
-| Mac App Store | submitted for review before the channel split; the submitted binary is unchanged by this source | confirm the submitted binary's update behavior; build every later version with the `mas` channel |
+| Direct GitHub | v0.5.0 is the current release; the default build keeps the D25 update path | none |
+| Mac App Store | submitted for review before the channel split; the submitted binary is unchanged by this source | confirm the submitted binary's update behavior; build every later version with the `mas` channel, as in `docs/MAS.md` |
 | Microsoft Store | Store config, the unsigned CI build step and the channel-aware update path are ready; no signed Store package or submission is recorded in this repository | Authenticode-sign the package, host an immutable URL, submit it in Partner Center, and run WACK plus the clean-machine checks |
 
 ## Handling record
@@ -170,6 +171,6 @@ not move. A rejected build is fixed on `main` and released under a new tag. Stor
 listing text and screenshots may change in Partner Center or App Store Connect
 without a new source tag.
 
-`docs/RELEASE.md` covers the direct release. `docs/MICROSOFT_STORE.md` covers the
-Microsoft Store package. The Mac App Store needs its own signing and packaging
-steps; they are not part of the direct DMG script.
+`docs/RELEASE.md` covers the direct release. `docs/MAS.md` covers the Mac App
+Store build and submission. `docs/MICROSOFT_STORE.md` covers the Microsoft Store
+package.

@@ -212,6 +212,7 @@ are made in every form the project ships.
 | `docs/DISK_HYGIENE.md` | the disk-hygiene policy the audit implements |
 | `docs/RELEASE.md` | how a release is cut, signed and published |
 | `docs/DISTRIBUTION.md` | the one-source, three-channel build and secret model |
+| `docs/MAS.md` | how the Mac App Store build is signed, uploaded and submitted |
 | `docs/MICROSOFT_STORE.md` | how the Windows build is prepared for Microsoft Store review |
 | `docs/WORKTREE_TRIAGE.md` | how a worktree is judged |
 | `ATTRIBUTION.md` | the bundled typefaces and what they are licensed under |

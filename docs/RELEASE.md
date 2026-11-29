@@ -94,6 +94,7 @@ outside this repository, in the team's own credential store. Never copy the
 
 Without them the script stops before it builds. A build without them is
 unsigned, and Gatekeeper refuses it on every machine but the one that made it.
+The App Store build and submission checklist are in `docs/MAS.md`.
 
 
 ### 2.3 The Windows build and code-signing certificate

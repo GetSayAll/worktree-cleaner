@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] — 2026-11-29
 
 ### Changed
 
@@ -12,6 +12,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Store build makes no update request and is updated by the App Store. The channel
   is baked into the bundle, so Settings shows the right source and hides the check
   button where the store owns updates.
+- **The Microsoft Store package is prepared.** The Windows store build uses the
+  offline WebView2 installer, a quiet per-user install, no language dialog, and a
+  silent-uninstall hook; the release tooling keeps the Store installer separate
+  from the signed updater installer. Store users still update through the GitHub
+  release feed, because Microsoft Store does not update EXE/MSI apps.
 
 ## [0.4.0] — 2026-11-28
 
