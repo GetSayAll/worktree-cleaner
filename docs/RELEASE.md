@@ -15,20 +15,20 @@ publishes.** A release that nobody installed is not a release.
 |---|---|
 | Trigger | a tag `v<version>`, pushed to `main` |
 | Build | `.github/workflows/release.yml` |
-| Store package | `pnpm tauri:build:store` on Windows, signed before submission; see `docs/MICROSOFT_STORE.md` |
+| Store package | `pnpm tauri:build:msix` and `scripts/build-msix.ps1` on Windows; Microsoft Store re-signs the MSIX; see `docs/MICROSOFT_STORE.md` |
 | Artifacts | `Worktree-Cleaner_<version>_macos_universal.dmg`, `Worktree-Cleaner_<version>_macos_universal.app.tar.gz` (+ `.sig`), `Worktree-Cleaner_<version>_windows_x86_64-setup.exe`, `Worktree-Cleaner_<version>_windows_x86_64-updater-setup.exe` (+ `.sig`), `latest.json`, `SHA256SUMS` |
 | Release | a **draft** on the Releases page; publishing it is a manual step |
-| Update | the app checks `latest.json` at launch, names the version it found, and installs it on request (D25) |
+| Update | the direct build checks `latest.json` at launch and installs it on request (D25); Microsoft Store MSIX and Mac App Store builds are store-managed |
 
 The macOS build is universal: one archive answers for Apple silicon and for
 Intel. The updater asks for the key of the architecture it runs on, and the
 manifest publishes the same file under both keys.
 
 The Windows `-setup.exe` in the GitHub release is the normal bootstrapper
-installer. The Store package is a second normal build with the offline WebView2
-installer, described in `docs/MICROSOFT_STORE.md`; it is not the GitHub asset.
-The `-updater-setup.exe` is the updater asset the app downloads; its `.sig` is
-the one `latest.json` publishes. When Tauri emits only the normal NSIS installer,
+installer. The Store package is an MSIX built from the same tagged source,
+described in `docs/MICROSOFT_STORE.md`; it is not the GitHub asset. The
+`-updater-setup.exe` is the updater asset the app downloads; its `.sig` is the
+one `latest.json` publishes. When Tauri emits only the normal NSIS installer,
 the release script publishes the same signed bytes under both names.
 
 ---
@@ -100,31 +100,28 @@ The App Store build and submission checklist are in `docs/MAS.md`.
 
 ### 2.3 The Windows build and code-signing certificate
 
-The Windows build needs Rust with the MSVC toolchain, Node/pnpm, and CMake: the
-vendored libgit2 is built from C. Tauri downloads NSIS for the `nsis` target. CI
-builds an unsigned installer on every change; the release job supplies the updater
-key, and code signing is the remaining external prerequisite for the Store.
+The Windows direct build needs Rust with the MSVC toolchain, Node/pnpm, and
+CMake: the vendored libgit2 is built from C. Tauri downloads NSIS for the `nsis`
+target. CI builds an unsigned direct installer on every change; the release job
+supplies the updater key. The Microsoft Store route is MSIX and is packaged
+separately; Microsoft re-signs it, so it does not use this Authenticode path.
 
-Windows Defender SmartScreen warns about an unsigned installer, and the warning
-is the difference between "install it" and "do not install this". For a Microsoft
-Store submission, signing is not optional: Store policy 10.2.9 requires the
-installer and every PE file inside it to be signed by a certificate authority in
-the Microsoft Trusted Root Program. The Tauri updater `.sig` is a minisign
-signature for the update feed; it is not Authenticode.
+Windows Defender SmartScreen warns about an unsigned direct installer, and the
+warning is the difference between "install it" and "do not install this". The
+direct and updater Windows builds should be signed with an Authenticode identity
+so a downloaded installer does not trigger that warning. The Tauri updater `.sig`
+is a minisign signature for the update feed; it is not Authenticode.
 
-To sign, either
+To sign the direct Windows installer, either
 
 - put the certificate in the Windows certificate store on the runner and set
   `bundle.windows.certificateThumbprint` in the active Windows config, or
 - use a signing service and set `bundle.windows.signCommand`.
 
 Tauri signs the application binary, the installer and the uninstaller. Verify the
-result with `signtool verify /pa /all` before uploading it. Sign the direct and
-updater Windows builds with the same identity as the Store build: a
-Store-installed app updates through the GitHub feed, and it must not replace a
-signed binary with an unsigned one. The Store-specific build, signing and
-submission checklist is in `docs/MICROSOFT_STORE.md`. Until a Windows certificate
-exists, the GitHub installer works, but a Store submission cannot be certified.
+result with `signtool verify /pa /all` before publishing it. This is not a Store
+submission requirement: the Store MSIX route is re-signed by Microsoft. The
+Store-specific build and submission checklist is in `docs/MICROSOFT_STORE.md`.
 
 ---
 
@@ -255,11 +252,11 @@ Apple credentials stay readable only by the macOS job. A job without an
 environment sees no secrets at all: the bundle step then stops with *"A public
 key has been found, but no private key"* and the publish job never runs.
 
-The Windows release job still needs the updater key for the direct and updater
-packages. The Store package needs the Windows code-signing identity instead; it
-does not carry a Tauri updater signature. That identity is not configured yet;
-`docs/MICROSOFT_STORE.md` lists what it has to provide. The Mac App Store and
-Microsoft Store environments are listed in `docs/DISTRIBUTION.md`.
+The Windows release job needs the updater key for the direct and updater
+packages. The Store MSIX is built by the separate `MSIX Store package` workflow
+and is re-signed by Microsoft; it does not need the updater key or an
+Authenticode identity. The Mac App Store and Microsoft Store environments are
+listed in `docs/DISTRIBUTION.md`.
 
 Two properties of this route are worth knowing before the first run:
 
@@ -311,14 +308,14 @@ release, and each one has caught something.
 
 ### 4.2 The Windows app
 
-The Windows CI job uploads its unsigned Store installer as
-`windows-installer-unsigned`; use that one for the checks below before a tag, and
-repeat them on the signed Store installer before submitting it.
+The Windows CI job no longer builds a Store installer; the MSIX package is
+produced by the separate `MSIX Store package` workflow. Use that package for the
+Store checks before submitting it.
 
 The draft release also carries the direct Windows installer. Run the install,
 Recycle Bin, scan, path and silent-uninstall checks on that file too. It uses the
-WebView2 bootstrapper, so the offline-runtime check is Store-only; `signtool`
-also applies to the Store package until the direct build is Authenticode-signed.
+WebView2 bootstrapper. The Store MSIX relies on the machine's Evergreen WebView2
+runtime; check that on the clean Store machine.
 
 - [ ] Download the `.exe`, install it as the current user, and run it. **No
       terminal window opens** — not at the end of the installation, where the
@@ -336,16 +333,16 @@ also applies to the Store package until the direct build is Authenticode-signed.
       the path as unusable instead of failing silently.
 - [ ] Run the installer with `/S` on a standard-user account: it finishes without
       a window and without a UAC prompt.
-- [ ] Install on an offline machine that has no WebView2 runtime; the app opens
-      after the bundled runtime is installed.
+- [ ] Install on an offline machine that already has the WebView2 runtime; the app
+      opens without downloading a runtime.
 - [ ] **Apps & features** shows `Worktree Cleaner`, publisher `GetSayAll`, and the
       release version.
 - [ ] Uninstall silently. The install directory, the Start menu shortcut and the
       app data under `%LOCALAPPDATA%\Worktree Cleaner`,
       `%LOCALAPPDATA%\com.getsayall.worktree-cleaner` and
       `%APPDATA%\com.getsayall.worktree-cleaner` are gone.
-- [ ] `signtool verify /pa /all` accepts the Store installer and every PE file in
-      the installed directory.
+- [ ] If the direct installer is Authenticode-signed, `signtool verify /pa /all`
+      accepts it and every PE file in the installed directory.
 
 ### 4.3 The update path
 
@@ -366,31 +363,27 @@ also applies to the Store package until the direct build is Authenticode-signed.
       `https://github.com/GetSayAll/worktree-cleaner/releases/latest/download/latest.json`
       and carries the three platform keys: `darwin-aarch64`, `darwin-x86_64`,
       `windows-x86_64`.
-- [ ] The Windows URL in `latest.json` names `-updater-setup.exe`, not either
-      `-setup.exe` (the GitHub download or the Store package).
+- [ ] The Windows URL in `latest.json` names `-updater-setup.exe`, not the
+      GitHub `-setup.exe`.
 - [ ] The entry in `CHANGELOG.md` names what changed and what had to be done by
       the reader, if anything.
 
 ### 5.1 The Microsoft Store package
 
-The Store submission is a separate delivery of the same application; it does
-not replace the draft release. `docs/MICROSOFT_STORE.md` has the account, signing
-and listing checklist. For each release:
+The Store submission is a separate MSIX delivery of the same application; it
+does not replace the draft release. `docs/MICROSOFT_STORE.md` has the identity,
+packaging, pricing and listing checklist. For each release:
 
-- [ ] Bump the version and build the Store package with
-      `pnpm tauri:build:store` on a Windows machine after the signing identity is
-      configured.
-- [ ] Confirm the build reports the `microsoft-store` channel; it still checks
-      the GitHub feed and says so in Settings.
-- [ ] Sign it and run `signtool verify /pa /all` on the installer and installed
-      PE files.
-- [ ] Upload the signed Store `-setup.exe` (the offline WebView2 build) to a
-      versioned, immutable HTTPS URL. Never upload `-updater-setup.exe` or the
-      GitHub bootstrapper build as the Store package.
-- [ ] In Partner Center, submit the new package URL with installer parameters
-      `/S`, architecture `x64`, and the supported languages.
+- [ ] Bump the version and build the Store-channel executable with
+      `pnpm tauri:build:msix` on Windows.
+- [ ] Run `pwsh ./scripts/build-msix.ps1` and record the package SHA-256.
+- [ ] Upload the MSIX to the submission and wait for `Validated`.
+- [ ] Confirm the build reports the `microsoft-store` channel; it does not check
+      the GitHub feed and Settings says the Store owns updates.
+- [ ] Set the base price and scheduled restore, complete the age rating and
+      listing, and submit for certification.
 - [ ] Install the certified Store build on a clean Windows machine and run the
-      checks in §4.2 and §4.3.
+      checks in `docs/MICROSOFT_STORE.md` §6.
 
 ---
 
@@ -398,11 +391,12 @@ and listing checklist. For each release:
 
 | Command | What it covers |
 |---|---|
-| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, and the release and Store config scripts |
+| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, and the release scripts |
 | `pnpm lint:rust` | `cargo fmt --check` and `cargo clippy --workspace --all-targets` |
 | `pnpm build` | `vue-tsc --noEmit` and the production build |
 | `pnpm test:layout` | the page grid in a real browser |
 | `pnpm test:theme` | the light and dark palettes in a real browser |
 
-`.github/workflows/ci.yml` runs all five, plus a Windows compile and an unsigned
-Store NSIS installer build, on every push and every pull request.
+`.github/workflows/ci.yml` runs all five, plus a Windows compile and test pass,
+on every push and every pull request. `.github/workflows/msix.yml` builds the
+Store package manually.

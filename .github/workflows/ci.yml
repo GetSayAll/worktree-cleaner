@@ -119,19 +119,6 @@ jobs:
       - name: Compile every target
         run: cargo check --workspace --all-targets
 
-      # Build the Store installer. `cargo check` proves the code compiles; it does
-      # not prove that the NSIS bundle, the offline WebView2 installer, the
-      # uninstall hook and the Store-specific tauri.windows.store.conf.json still
-      # assemble. The updater artifacts need the release key, so the Store config
-      # turns them off.
-      - name: Build the Windows Store installer (unsigned)
-        shell: bash
-        run: pnpm tauri:build:store -- --debug --bundles nsis
-
-      # The GUI and the Recycle Bin still need a human on Windows. Give that
-      # person the installer this job just built instead of waiting for a tag.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-installer-unsigned
-          path: target/x86_64-pc-windows-msvc/debug/bundle/nsis/*.exe
-          if-no-files-found: error
+      # The MSIX Store package is built by the separate `msix.yml` workflow. This
+      # job proves the source and tests compile on Windows; it does not need to
+      # assemble a Store package on every pull request.

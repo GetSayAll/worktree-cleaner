@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { DISTRIBUTION_CHANNEL } from "../channel";
+import { DISTRIBUTION_CHANNEL, updatesAreManaged } from "../channel";
 import { history, refreshHistory, settings } from "../state";
 import { homePath } from "../format";
 import { LOCALES, messages } from "../i18n";
@@ -116,7 +116,7 @@ async function onClearLog() {
 // ---- updates ----------------------------------------------------------------
 
 /** Whether the store that installed this build owns its updates. */
-const updatesManaged = DISTRIBUTION_CHANNEL === "mas";
+const updatesManaged = updatesAreManaged();
 
 /** A browser preview has no feed; a managed build must not contact one. */
 const canCheckForUpdates = desktop && !updatesManaged;
@@ -124,8 +124,8 @@ const canCheckForUpdates = desktop && !updatesManaged;
 /**
  * What the update row says about where a check goes.
  *
- * Direct and Microsoft Store EXE/MSI builds check GitHub; the Mac App Store
- * build is updated by the App Store and makes no request. Read at render time
+ * Direct builds check GitHub; the Mac App Store and Microsoft Store MSIX
+ * builds are updated by their store and make no request. Read at render time
  * so a language change is picked up.
  */
 const updateHint = computed(() => {
