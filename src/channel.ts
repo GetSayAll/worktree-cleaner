@@ -13,9 +13,9 @@ const channel = import.meta.env.VITE_APP_CHANNEL;
 /**
  * Which distribution channel this build belongs to.
  *
- * `mas` is the Mac App Store build. `microsoft-store` is the EXE/MSI build
- * submitted to Microsoft Store; that Store does not update EXE/MSI apps, so the
- * build still checks the project's GitHub release feed.
+ * `mas` is the Mac App Store build. `microsoft-store` is the MSIX build
+ * submitted to Microsoft Store; the Store owns installation and updates, so the
+ * build makes no release-feed request.
  */
 export const DISTRIBUTION_CHANNEL: DistributionChannel =
   channel === "mas" || channel === "microsoft-store" ? channel : "direct";
@@ -23,9 +23,9 @@ export const DISTRIBUTION_CHANNEL: DistributionChannel =
 /**
  * Whether the store that installed this build owns its updates.
  *
- * Only the Mac App Store build is managed today. A future MSIX build would join
- * it; the current Microsoft Store route is EXE/MSI and keeps the GitHub feed.
+ * The Mac App Store and Microsoft Store MSIX builds are both managed. The
+ * direct GitHub build is the only one that checks the project's release feed.
  */
 export function updatesAreManaged(): boolean {
-  return DISTRIBUTION_CHANNEL === "mas";
+  return DISTRIBUTION_CHANNEL === "mas" || DISTRIBUTION_CHANNEL === "microsoft-store";
 }

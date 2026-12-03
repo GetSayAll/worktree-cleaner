@@ -873,12 +873,12 @@ a development environment:
 
 1. **One download, no prerequisites.** macOS gets a `.dmg` with a universal
    application inside; Windows gets one NSIS installer for the current user. A
-   second Windows NSIS build, with the WebView2 offline installer, is submitted
-   to Microsoft Store as an EXE/MSI app, where the Store delivers the package but
-   does not update it. The application carries its own runtime: there is nothing
-   to install, nothing to keep up to date and no server to run. Git is linked in
-   (libgit2 for reads and gix for worktree removal), so there is no `git` program
-   and no Xcode Command Line Tools requirement.
+   separate MSIX build is submitted to Microsoft Store, where the Store installs
+   and updates it. The Windows builds carry the WebView2 bootstrapper or use the
+   Evergreen runtime; there is no separate runtime to keep up to date and no
+   server to run. Git is linked in (libgit2 for reads and gix for worktree
+   removal), so there is no `git` program and no Xcode Command Line Tools
+   requirement.
 2. **The application updates itself.** At launch it checks the project's own
    release page once, and if a newer version exists it says which version it
    found and offers the download and the restart. Every published artifact is
@@ -886,17 +886,15 @@ a development environment:
    application, so an artifact that does not verify is refused rather than
    installed.
 
-Microsoft Store does not update EXE/MSI apps, so the Store build keeps this
-update path and D25. The Store package is built with the offline WebView2
-installer so that it is a standalone installer; the updater package is built
-separately and is what `latest.json` points to. A future MSIX distribution
-would move updates to the Store and would replace D25, not amend it.
+Microsoft Store installs and updates the MSIX package, so the Store build makes
+no update request and is not covered by D25; the direct build keeps D25. The
+Mac App Store build is also store-managed. There is no NSIS Store installer.
 
-The build-time channel is `direct`, `mas` or `microsoft-store`. Direct and
-Microsoft Store EXE/MSI builds check the GitHub feed; the Mac App Store build
-makes no update request and is updated by the App Store. The channel is baked
-into the bundle, not chosen at runtime. `docs/DISTRIBUTION.md` has the build and
-secret split; D33 records the decision.
+The build-time channel is `direct`, `mas` or `microsoft-store`. Direct checks
+the GitHub feed; the Mac App Store and Microsoft Store MSIX builds make no
+update request and are updated by their store. The channel is baked into the
+bundle, not chosen at runtime. `docs/DISTRIBUTION.md` has the build and secret
+split; D33 records the decision.
 
 The update check is the only request the application makes. There is no
 telemetry, no usage data and no machine identifier — the promise the tool makes

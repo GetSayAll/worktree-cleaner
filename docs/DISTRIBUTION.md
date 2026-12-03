@@ -9,11 +9,11 @@ not a long-lived branch.
 |---|---|---|---|
 | Direct GitHub | macOS DMG, Windows NSIS | GitHub `latest.json` | Developer ID and notary key; updater private key |
 | Mac App Store | signed `.app` / `.pkg` | none; App Store updates | Apple Distribution certificate and MAS provisioning profile; App Store Connect API key |
-| Microsoft Store | offline-WebView2 NSIS EXE | GitHub `latest.json` | Authenticode certificate or signing service |
+| Microsoft Store | MSIX package | none; Microsoft Store updates | Store re-signs the package; no Authenticode certificate |
 
-Microsoft Store EXE/MSI apps are not updated by the Store, so that build keeps
-the GitHub update path. The Mac App Store build is updated by the App Store and
-makes no update request.
+The Microsoft Store build is MSIX, so the Store owns installation and updates;
+it makes no update request. The Mac App Store build is updated by the App Store
+and makes no update request either.
 
 ## The three builds
 
@@ -40,13 +40,14 @@ ahead of the direct GitHub release.
 
 ### Microsoft Store
 
-A Windows x64 EXE/MSI submission built as a per-user NSIS installer with the
-offline WebView2 runtime and no language dialog. The bundle carries
-`VITE_APP_CHANNEL=microsoft-store`. Microsoft Store distributes the package but
-does not update EXE/MSI apps, so this build still checks `latest.json`; Settings
-says so and the check button remains. The Store package is not the updater
-package: `createUpdaterArtifacts` is off, and `latest.json` points at the direct
-`-updater-setup.exe`.
+A Windows x64 MSIX submission. The app is built with
+`VITE_APP_CHANNEL=microsoft-store`, and the Store owns installation and updates;
+the app makes no release-feed request and Settings hides the check button.
+`pnpm tauri:build:msix` produces the Store-channel executable; `scripts/build-msix.ps1`
+stages the package layout and calls `winapp pack` to create the MSIX. The
+generated development certificate is for local validation only; Microsoft
+re-signs the package during publishing. The product identity, pricing, listing
+and certification checklist are in `docs/MICROSOFT_STORE.md`.
 
 ## The build-time channel
 
@@ -54,7 +55,7 @@ The front end reads `VITE_APP_CHANNEL` at build time. It is one of:
 
 - `direct` — the default when the variable is absent
 - `mas` — the Mac App Store build
-- `microsoft-store` — the Microsoft Store EXE/MSI build
+- `microsoft-store` — the Microsoft Store MSIX build
 
 The value is baked into the bundle by Vite. It is not a runtime setting.
 
@@ -64,8 +65,8 @@ Build commands:
 # direct, the default
 pnpm tauri build
 
-# Microsoft Store, Windows
-pnpm tauri:build:store
+# Microsoft Store, Windows (the executable for the MSIX)
+pnpm tauri:build:msix
 
 # Mac App Store: use the MAS signing and packaging pipeline and start it with
 # VITE_APP_CHANNEL=mas, or run the wrapper with the MAS configuration.
@@ -79,10 +80,10 @@ process, so Tauri's nested `pnpm build` sees the same value.
 
 - `direct`: checks the GitHub feed at launch, installs the signed update, and
   restarts. This is D25.
-- `microsoft-store`: still checks the GitHub feed. Microsoft Store does not
-  update EXE/MSI apps, so the Store build would otherwise never update.
+- `microsoft-store`: does not check the feed. Microsoft Store installs updates
+  for the MSIX package; Settings says so and the check button is hidden.
 - `mas`: does not check the feed. Settings says the App Store delivers updates;
-  the check button is hidden. A future MSIX build would behave the same way.
+  the check button is hidden.
 
 The channel-specific copy is in `src/i18n/en.ts` and `src/i18n/zh-CN.ts` under
 `update`. `src/update.test.ts` covers direct, Microsoft Store, MAS and the
@@ -90,13 +91,24 @@ browser preview.
 
 ## Current state
 
-| Channel | State on 2026-11-29 | Next action |
+| Channel | State on 2026-12-03 | Next action |
 |---|---|---|
 | Direct GitHub | v0.5.1 tag is cut; its draft release is waiting for the manual checks, and v0.4.0 is still the last published release | run the release checks, then publish the v0.5.1 draft |
 | Mac App Store | submitted for review before the channel split; the submitted binary is unchanged by this source | confirm the submitted binary's update behavior; build every later version with the `mas` channel, as in `docs/MAS.md` |
-| Microsoft Store | Store config, the unsigned CI build step and the channel-aware update path are ready; no signed Store package or submission is recorded in this repository | Authenticode-sign the package, host an immutable URL, submit it in Partner Center, and run WACK plus the clean-machine checks |
+| Microsoft Store | MSIX product is reserved (`SayAll.Worktreecleaner`); the first submission is a draft and no package has been uploaded | build the MSIX, set 0.99 with the scheduled 1.99 restore, fill the listing, and submit |
 
 ## Handling record
+
+### 2026-12-03 — Microsoft Store route changed to MSIX
+
+- Reserved the MSIX product and recorded its package identity. The old EXE/MSI
+  draft is not used for the Store release.
+- Added `src-tauri/msix/Package.appxmanifest` and package assets, plus
+  `scripts/build-msix.ps1` and the `MSIX Store package` workflow.
+- Changed the Microsoft Store channel to Store-managed updates: the app no
+  longer checks the GitHub feed and Settings hides the check control.
+- Planned price: Paid one-time USD 0.99, with USD 1.99 scheduled after two
+  months. The Store owns updates; there is no Tauri updater in this package.
 
 ### 2026-11-29 — Store submission preparation
 
@@ -140,9 +152,8 @@ browser preview.
 - MAS: wait for review, then confirm the submitted binary's update behavior. If
   it was built without `VITE_APP_CHANNEL=mas`, plan a replacement build or a
   withdrawal rather than assuming the source change reached it.
-- Microsoft Store: rebuild with `pnpm tauri:build:store`, sign with Authenticode,
-  publish the immutable URL, complete Partner Center submission, and run the
-  clean Windows 10/11 and WACK checks.
+- Microsoft Store: build the MSIX, complete the draft, and run the clean Windows
+  10/11 checks and WACK before submission.
 - Direct: no distribution action; the release pipeline already builds the
   default channel.
 
@@ -162,8 +173,8 @@ required reviewer:
 - `mas-release` — Apple Distribution, MAS provisioning profile, App Store
   Connect API key
 - `windows-release` — updater private key for the direct Windows build
-- `microsoft-store-release` — Authenticode identity, and Partner Center
-  credentials only if submission is automated
+- `microsoft-store-release` — no private signing key for the MSIX route; the
+  Store re-signs the package
 
 The notary key id and issuer id are environment secrets, not source values; the
 workflow derives the encrypted `.p8` name from the key id at runtime.

@@ -6,9 +6,9 @@
 // to look. The desktop build is the one that updates itself; the preview is a
 // picture of the interface.
 //
-// The channel decides whether a check happens at all. Direct and Microsoft Store
-// EXE/MSI builds read the GitHub feed; the Mac App Store build is managed by the
-// App Store and makes no request. The channel is baked in at build time.
+// The channel decides whether a check happens at all. The direct build reads
+// the GitHub feed; Mac App Store and Microsoft Store MSIX builds are managed by
+// their store and make no request. The channel is baked in at build time.
 //
 // The state is a small state machine rather than a bag of booleans, because the
 // order matters: a download may only start from "available", and a restart may

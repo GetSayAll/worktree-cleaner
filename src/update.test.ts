@@ -62,15 +62,14 @@ describe("the update path", () => {
     expect(check).not.toHaveBeenCalled();
   });
 
-  it("still checks GitHub in the Microsoft Store EXE build", async () => {
+  it("does not contact the feed in a Microsoft Store MSIX build", async () => {
     pretendDesktop();
     vi.stubEnv("VITE_APP_CHANNEL", "microsoft-store");
-    check.mockResolvedValue(fakeUpdate("0.5.0"));
     const { checkForUpdates, updateState } = await loadUpdateModule();
+    expect(updateState.phase).toBe("managed");
     await checkForUpdates();
-    expect(check).toHaveBeenCalled();
-    expect(updateState.phase).toBe("available");
-    expect(updateState.version).toBe("0.5.0");
+    expect(updateState.phase).toBe("managed");
+    expect(check).not.toHaveBeenCalled();
   });
 
   it("reports a newer version when the feed has one", async () => {

@@ -225,7 +225,7 @@ pnpm lint:rust     # cargo fmt --check and cargo clippy
 pnpm build         # the production front end
 pnpm tauri dev     # the desktop app, with hot reload
 pnpm tauri build   # the installers
-pnpm tauri:build:store  # the Windows Store package (run on Windows)
+pnpm tauri:build:msix  # the Windows Store executable (run on Windows)
 ```
 
 `docs/RELEASE.md` has the release process: the signing identities, the

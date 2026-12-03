@@ -55,12 +55,12 @@ describe("the release assets", () => {
     expect(readFileSync(join(out, "Worktree-Cleaner_0.1.0_macos_universal.dmg"), "utf8")).toBe("image");
   });
 
-  it("keeps the Store installer and the updater installer apart", () => {
+  it("keeps the normal installer and the updater installer apart", () => {
     const bundle = scratch();
     const out = scratch();
     mkdirSync(join(bundle, "nsis"), { recursive: true });
     mkdirSync(join(bundle, "nsis-updater"), { recursive: true });
-    writeFileSync(join(bundle, "nsis", "Worktree-Cleaner_0.1.0_x86_64-setup.exe"), "store");
+    writeFileSync(join(bundle, "nsis", "Worktree-Cleaner_0.1.0_x86_64-setup.exe"), "installer");
     writeFileSync(
       join(bundle, "nsis-updater", "Worktree-Cleaner_0.1.0_x86_64-setup.exe"),
       "updater"
@@ -80,7 +80,7 @@ describe("the release assets", () => {
 
     expect(copied).toHaveLength(3);
     expect(readFileSync(join(out, "Worktree-Cleaner_0.1.0_windows_x86_64-setup.exe"), "utf8")).toBe(
-      "store"
+      "installer"
     );
     expect(
       readFileSync(join(out, "Worktree-Cleaner_0.1.0_windows_x86_64-updater-setup.exe"), "utf8")

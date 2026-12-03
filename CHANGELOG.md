@@ -7,6 +7,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The Microsoft Store build is now MSIX and the Store owns its updates.** The
+  package uses the Partner Center identity, is packed by `winapp`, and is
+  re-signed by Microsoft. The `microsoft-store` channel makes no GitHub update
+  request, and the Store-managed price can be set to 0.99 with a scheduled 1.99
+  restore. The abandoned EXE/MSI draft is not submitted.
 - **The product now describes the whole development disk, not only Git
   worktrees.** The name and promotion stay Worktree Cleaner, and worktrees remain
   the deepest surface. The plan defines separate, opt-in surfaces for the other

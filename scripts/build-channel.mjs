@@ -8,7 +8,7 @@
 // Usage:
 //   node scripts/build-channel.mjs direct
 //   node scripts/build-channel.mjs microsoft-store --target x86_64-pc-windows-msvc \
-//        --config src-tauri/tauri.windows.store.conf.json
+//        --no-bundle
 //   node scripts/build-channel.mjs mas
 
 import { spawn } from "node:child_process";
