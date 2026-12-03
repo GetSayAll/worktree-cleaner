@@ -7,7 +7,7 @@
 # repository.
 
 param(
-  [string]$Executable = "Worktree Cleaner.exe"
+  [string]$Executable = "worktree-cleaner.exe"
 )
 
 Set-StrictMode -Version Latest

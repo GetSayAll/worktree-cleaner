@@ -37,7 +37,7 @@
   <Applications>
     <Application
       Id="App"
-      Executable="Worktree Cleaner.exe"
+      Executable="worktree-cleaner.exe"
       EntryPoint="Windows.FullTrustApplication"
       uap10:TrustLevel="mediumIL"
       uap10:RuntimeBehavior="packagedClassicApp">

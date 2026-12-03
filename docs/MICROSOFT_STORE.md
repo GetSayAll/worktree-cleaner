@@ -32,7 +32,7 @@ pwsh ./scripts/build-msix.ps1
 
 `pnpm tauri:build:msix` runs the normal Tauri build with
 `VITE_APP_CHANNEL=microsoft-store` and `--no-bundle`. Tauri 2 has no MSIX bundle
-target, so this produces `target/x86_64-pc-windows-msvc/release/Worktree Cleaner.exe`
+target, so this produces `target/x86_64-pc-windows-msvc/release/worktree-cleaner.exe`
 without an NSIS installer.
 
 `scripts/build-msix.ps1` stages the executable, licenses, manifest and assets
