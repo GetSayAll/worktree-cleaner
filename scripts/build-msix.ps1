@@ -47,7 +47,13 @@ Copy-Item (Join-Path $Root "public\fonts\LICENSE-*") (Join-Path $Layout "resourc
 
 $ManifestPath = Join-Path $Layout "Package.appxmanifest"
 $Manifest = Get-Content $ManifestPath -Raw
-$Manifest = $Manifest -replace 'Version="[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"', "Version=`"$MsixVersion`""
+# Replace only the Identity version. A broad Version="..." replacement also
+# rewrites TargetDeviceFamily MinVersion and produces an invalid package.
+$Manifest = [regex]::Replace(
+  $Manifest,
+  '(<Identity\b[^>]*\bVersion=")[^"]+(")',
+  ('${1}' + $MsixVersion + '${2}')
+)
 Set-Content -Path $ManifestPath -Value $Manifest -Encoding utf8
 
 $Output = Join-Path $StageRoot "Worktree-Cleaner_${Version}_x64.msix"
