@@ -10,7 +10,7 @@
   <Identity
     Name="SayAll.Worktreecleaner"
     Publisher="CN=522D728B-D37E-49C6-800D-758E9A083536"
-    Version="0.5.1.0"
+    Version="1.0.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>

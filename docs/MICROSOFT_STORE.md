@@ -18,8 +18,8 @@ The product identity is copied into `src-tauri/msix/Package.appxmanifest`:
 | `Package/Properties/DisplayName` | `Worktree cleaner` |
 | Architecture | `x64` |
 
-The package version is the product version with a fourth component: `0.5.1`
-becomes `0.5.1.0`. A later Store update must use a higher four-part version.
+The package version is the product version with a fourth component: `1.0.0`
+becomes `1.0.0.0`. A later Store update must use a higher four-part version.
 
 ## 2. Build the package
 
