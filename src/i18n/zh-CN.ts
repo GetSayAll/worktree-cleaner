@@ -1400,7 +1400,7 @@ export const zhCN = {
     maxDepth: "最大扫描深度",
     maxDepthHint: "越深越慢。",
     perDirTimeout: "单个目录时间上限",
-    perDirTimeoutHint: "超时的条目需要人工确认。",
+    perDirTimeoutHint: "超过上限的目录大小记为未知；大型工作树建议使用 300 秒。",
     totalBudget: "扫描总时长上限",
     totalBudgetHint: "到时停止；未扫描的部分需要确认。",
     thresholdsTitle: "判定条件",

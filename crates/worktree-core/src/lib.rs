@@ -41,12 +41,14 @@ pub use worktree::{
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::artifact::{measure_dir, scan_artifacts, ArtifactScanOptions};
+use crate::artifact::{measure_dir, scan_artifacts, ArtifactScanOptions, Measurement};
 use crate::path::{expand_tilde, is_in_system_trash};
 use crate::timefmt::format_rfc3339;
 
@@ -647,6 +649,57 @@ pub struct ProjectSnapshot {
     pub warnings: Vec<String>,
 }
 
+/// How many worktree size walks may run at once.
+///
+/// A worktree size is independent of the Git facts, and measuring dozens of
+/// 10 GB checkouts one after another made the whole scan slower than the
+/// per-directory limit implied. Four workers keep the disk busy without turning a
+/// large repository into a storm of concurrent metadata lookups.
+const MAX_WORKTREE_SIZE_WORKERS: usize = 4;
+
+/// Measures the active worktree roots with bounded concurrency.
+///
+/// Results are placed back by active index, not completion order, so warning and
+/// record order stay deterministic. A worker stops taking work when the scan
+/// budget is spent; the caller reports that budget once, in worktree order.
+fn measure_worktree_sizes(
+    entries: &[WorktreeEntry],
+    active: &[usize],
+    per_dir_timeout: Duration,
+    budget: Duration,
+    started: Instant,
+) -> Vec<Option<Measurement>> {
+    let results = Mutex::new(vec![None; active.len()]);
+    if active.is_empty() {
+        return results
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+    }
+    let worker_count = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(MAX_WORKTREE_SIZE_WORKERS)
+        .min(active.len());
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..worker_count {
+            scope.spawn(|| loop {
+                let position = next.fetch_add(1, Ordering::Relaxed);
+                if position >= active.len() || started.elapsed() > budget {
+                    break;
+                }
+                let measurement = measure_dir(&entries[active[position]].path, per_dir_timeout);
+                let mut results = results
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                results[position] = Some(measurement);
+            });
+        }
+    });
+    results
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Runs one scan of `path` and assembles its [`ProjectSnapshot`].
 ///
 /// The orchestrator owns the order of operations and nothing else: worktree
@@ -730,6 +783,15 @@ pub fn scan_project(path: &str, options: &ScanOptions) -> Result<ProjectSnapshot
     // ---- worktrees ----
     let mut worktrees: Vec<WorktreeRecord> = Vec::new();
     let mut trashed_worktrees = 0usize;
+    let active: Vec<usize> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| !is_in_system_trash(&entry.path))
+        .map(|(index, _)| index)
+        .collect();
+    let mut measurements =
+        measure_worktree_sizes(&entries, &active, per_dir_timeout, budget, started);
+    let mut active_position = 0usize;
     for (index, entry) in entries.iter().enumerate() {
         // A worktree whose directory sits in the system Trash was discarded by
         // the user, not deleted: Git still lists it, but measuring it, reporting
@@ -750,8 +812,22 @@ pub fn scan_project(path: &str, options: &ScanOptions) -> Result<ProjectSnapshot
             break;
         }
         let is_main = index == 0 && !entry.is_bare;
-        let size_bytes = measure_dir(&entry.path, per_dir_timeout).bytes;
-        if size_bytes.is_none() {
+        let measurement = measurements[active_position]
+            .take()
+            .unwrap_or_else(|| measure_dir(&entry.path, per_dir_timeout));
+        active_position += 1;
+        let size_bytes = measurement.bytes;
+        if measurement.vanished {
+            // A prunable worktree has no checkout left by definition; Git
+            // already records that fact, and a size warning would send the
+            // reader looking for a slow disk instead of the missing directory.
+            if !entry.is_prunable {
+                warnings.push(format!(
+                    "{} is no longer on disk; it is reported as unmeasurable rather than empty",
+                    entry.path.display()
+                ));
+            }
+        } else if size_bytes.is_none() {
             warnings.push(format!(
                 "size measurement of {} did not complete within {}s; the size is recorded as unknown",
                 entry.path.display(),

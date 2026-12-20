@@ -1230,18 +1230,25 @@ impl Measurement {
 
 /// Measures a directory on a worker thread with a timeout.
 ///
-/// The worker is abandoned when the budget expires: the numbers it would report
-/// are unknown, and a partial sum would look exact (D3). Symlinks are never
-/// followed, so a link cycle cannot make the walk run forever.
+/// The worker stops at the same deadline. An abandoned walk would keep reading
+/// the disk while the scan measures the next directory, so one large tree could
+/// starve later measurements into timing out too. The numbers are unknown, and a
+/// partial sum would look exact (D3). Symlinks are never followed, so a link
+/// cycle cannot make the walk run forever.
 pub fn measure_dir(path: &Path, timeout: Duration) -> Measurement {
+    let deadline = Instant::now().checked_add(timeout);
     let (sender, receiver) = mpsc::channel();
     let owned = path.to_path_buf();
     let worker = std::thread::spawn(move || {
-        let _ = sender.send(walk_size(&owned));
+        let measurement = deadline.map_or_else(
+            || walk_size(&owned),
+            |deadline| walk_size_until(&owned, deadline),
+        );
+        let _ = sender.send(measurement);
     });
     let measurement = match receiver.recv_timeout(timeout) {
         Ok(measurement) => measurement,
-        // The worker keeps running in the background and its result is dropped:
+        // The deadline above also ends the worker; its result is dropped because
         // reporting a partial size would be worse than reporting none.
         Err(_) => Measurement::unknown(),
     };
@@ -1252,12 +1259,21 @@ pub fn measure_dir(path: &Path, timeout: Duration) -> Measurement {
 }
 
 fn walk_size(root: &Path) -> Measurement {
-    walk_size_with_cap(root, MAX_WALK_ENTRIES)
+    walk_size_with_deadline(root, MAX_WALK_ENTRIES, None)
+}
+
+fn walk_size_until(root: &Path, deadline: Instant) -> Measurement {
+    walk_size_with_deadline(root, MAX_WALK_ENTRIES, Some(deadline))
 }
 
 /// The entry cap is a parameter so the over-limit branch can be exercised by a
 /// three-entry fixture instead of a two-million-entry one.
+#[cfg(test)]
 fn walk_size_with_cap(root: &Path, cap: usize) -> Measurement {
+    walk_size_with_deadline(root, cap, None)
+}
+
+fn walk_size_with_deadline(root: &Path, cap: usize, deadline: Option<Instant>) -> Measurement {
     let mut bytes: u64 = 0;
     let mut files: u64 = 0;
     let mut newest: Option<SystemTime> = None;
@@ -1266,6 +1282,9 @@ fn walk_size_with_cap(root: &Path, cap: usize) -> Measurement {
     let mut visited: usize = 0;
 
     while let Some(dir) = stack.pop() {
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return Measurement::unknown();
+        }
         let entries = match std::fs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(error) => {
@@ -1287,6 +1306,11 @@ fn walk_size_with_cap(root: &Path, cap: usize) -> Measurement {
             if visited > cap {
                 truncated = true;
                 break;
+            }
+            // Checking every entry keeps a timed-out worker from outliving the
+            // scan; `Instant::now` is cheap next to a filesystem `lstat`.
+            if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                return Measurement::unknown();
             }
             // `DirEntry::metadata` is `lstat`: a symlink is neither a dir nor a
             // file here, so it is counted as nothing and never followed.
@@ -2522,6 +2546,22 @@ mod tests {
         assert_eq!(measurement.bytes, Some(123));
         assert_eq!(measurement.files, 2);
         assert!(measurement.newest.is_some());
+    }
+
+    #[test]
+    fn a_past_deadline_stops_the_walk_without_a_partial_sum() {
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let root = dir.path().to_path_buf();
+        std::fs::write(root.join("a.txt"), vec![b'a'; 100]).expect("write a");
+
+        let past = Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("one second before now");
+        let measurement = walk_size_until(&root, past);
+        assert_eq!(measurement.bytes, None);
+        assert_eq!(measurement.files, 0);
+        assert!(measurement.newest.is_none());
+        assert!(!measurement.vanished);
     }
 
     #[test]

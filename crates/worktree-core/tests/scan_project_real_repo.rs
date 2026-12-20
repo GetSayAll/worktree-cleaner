@@ -392,6 +392,30 @@ fn a_worktree_inside_the_system_trash_is_not_scanned() {
 }
 
 #[test]
+fn a_prunable_worktree_is_not_reported_as_a_size_timeout() {
+    let repo = Repo::new("prunable-size");
+    let linked = repo.add_worktree("wt-gone", "gone/x");
+    std::fs::remove_dir_all(&linked).expect("remove linked checkout");
+    let snapshot = scan_project(&repo.root.display().to_string(), &options()).expect("scan");
+
+    let gone = snapshot
+        .worktrees
+        .iter()
+        .find(|worktree| worktree.path.ends_with("wt-gone"))
+        .expect("the prunable worktree is still listed");
+    assert!(gone.is_prunable);
+    assert_eq!(gone.size_bytes, None);
+    assert!(
+        snapshot
+            .warnings
+            .iter()
+            .all(|warning| !warning.contains("size measurement")),
+        "a missing checkout is not a slow size measurement: {:?}",
+        snapshot.warnings
+    );
+}
+
+#[test]
 fn a_scan_of_a_real_repository_changes_nothing() {
     let repo = build_repo("read-only");
     let before_status = repo.stdout_of(&["status", "--porcelain=v2", "--branch"]);

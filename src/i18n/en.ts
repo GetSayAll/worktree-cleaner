@@ -1502,7 +1502,7 @@ export const en = {
     maxDepthHint: "Deeper scans take longer.",
     perDirTimeout: "Time limit per directory",
     perDirTimeoutHint:
-      "Timed-out items need review.",
+      "A directory that exceeds it is shown with an unknown size; 300 seconds suits large worktrees.",
     totalBudget: "Total scan time limit",
     totalBudgetHint: "Stops at the limit; unscanned items need review.",
     thresholdsTitle: "Criteria",

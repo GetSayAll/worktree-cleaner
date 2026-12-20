@@ -431,7 +431,7 @@ guarantee is named next to it.
 
 | Stage | Criterion | Status |
 |---|---|---|
-| P0 | 1 · `cargo test` green | Met — 348 unit tests (346 passed, 2 ignored real-service checks) plus seven integration files (19 + 2 + 2 + 5 + 8 + 1 + 4) and the doc-tests |
+| P0 | 1 · `cargo test` green | Met — 349 unit tests (347 passed, 2 ignored real-service checks) plus seven integration files (19 + 2 + 2 + 5 + 9 + 1 + 4) and the doc-tests |
 | P0 | 2 · every `wt.*` reason code has a test case | Met — all 19 emitted codes in the decision table have a positive and a negative case, every reason asserts non-empty `text` and `evidence`, and `wt.stash` — retained for old audit logs, no longer emitted — has a test asserting it cannot reach a record |
 | P0 | 3 · a corpus of 60+ adversarial paths is rejected | Met — 86 entries. The floor is set to the current count rather than left at 60, so the corpus cannot shrink unnoticed; a generated property test covers 20,000 random paths on top |
 | P0 | 4 · an injected timeout or permission error yields `Review` with `cannot_verify` | Met — the injectable Git runner fails every call in turn (timeout, spawn error, non-zero exit, unknown default branch, unknown merge base) and each path yields `wt.cannot_verify` at `Review`, never a positive reason |
