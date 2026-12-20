@@ -141,17 +141,17 @@ cat > "$ENTITLEMENTS" <<EOF
 EOF
 
 CONFIG="$BUILD_DIR/tauri.mas.generated.conf.json"
-node - "$MAS_VERSION" "$BUILD_VERSION" "$APPLE_SIGNING_IDENTITY" > "$CONFIG" <<'NODE'
-const [, , version, buildVersion, identity] = process.argv;
+node - "$MAS_VERSION" "$BUILD_VERSION" "$APPLE_SIGNING_IDENTITY" "$ENTITLEMENTS" "$PROFILE" > "$CONFIG" <<'NODE'
+const [, , version, buildVersion, identity, entitlements, profile] = process.argv;
 const config = {
   version,
   bundle: {
     targets: ["app"],
     createUpdaterArtifacts: false,
     macOS: {
-      entitlements: "./Entitlements.plist",
+      entitlements,
       files: {
-        "embedded.provisionprofile": "./embedded.provisionprofile"
+        "embedded.provisionprofile": profile
       },
       signingIdentity: identity,
       hardenedRuntime: true,
@@ -201,7 +201,10 @@ EMBEDDED_PROFILE="$PROFILE_TARGET"
   || die "embedded.provisionprofile must have mode 644"
 
 codesign --verify --deep --strict --verbose=2 "$APP"
-codesign -dv --verbose=4 "$APP" 2>&1 | grep -Eq 'Authority=(Apple Distribution|3rd Party Mac Developer Application)' \
+# Capture once instead of piping into `grep -q`: with `pipefail`, grep closing
+# the pipe early can turn a successful codesign into SIGPIPE and fail the gate.
+SIGNING_AUTHORITIES="$(codesign -dv --verbose=4 "$APP" 2>&1)"
+grep -Eq 'Authority=(Apple Distribution|3rd Party Mac Developer Application)' <<< "$SIGNING_AUTHORITIES" \
   || die "the app is not signed with an Apple Distribution identity"
 
 ENTITLEMENTS_OUT="$BUILD_DIR/app.entitlements"
