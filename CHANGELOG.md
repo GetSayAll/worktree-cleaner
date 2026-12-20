@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.2] — 2026-12-20
 
 ### Changed
 
@@ -55,6 +55,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   item moves to the system Trash after a fresh metadata check. A recognised
   extension alone is never a deletion decision; a native in-use check remains
   open.
+
+### Fixed
+
+- **Worktree scans no longer report a missing checkout as a size timeout.** A
+  prunable worktree whose directory is gone is reported as prunable instead of
+  as a 30-second size timeout. Timed-out size walks stop at their deadline, and
+  worktree sizes are measured by up to four workers so one large tree does not
+  starve the rest of the scan.
 
 ## [0.5.1] — 2026-11-29
 
