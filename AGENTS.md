@@ -64,6 +64,8 @@ when the language changes. `locale.test.ts` fails if a table's keys differ.
 | a user-visible string | `src/i18n/en.ts` **and** every other table under `src/i18n/` | D23 — `locale.test.ts` fails if the key sets differ |
 | what a list row shows, page width, or table columns | `src/styles.css`, and the row markup in `src/views/*.vue` (`item-row` for the list pages, `cell-*` for the two tables left) | §7 decisions 5 and 6 — `pnpm test:layout` checks margins, row fit and name wrapping in a real browser |
 | what the UI does with scan or execution results | `src/state.ts`, through `src/platform.ts` | §2 — the front end never re-makes a decision (D9) |
+| the CLI or the installed command | `crates/worktree-cli/` (and `scripts/stage-cli.mjs` when the sidecar build changes) | product plan §10.7 — `wtc` only adapts `worktree-core`; plan selection mirrors the UI defaults and `clean` runs the core executor |
+| the agent skill | `skills/worktree-cleaner/SKILL.md` | product plan §10.7 — one source; `wtc skill`, README, and the Settings copy button all reference it |
 | the update path, the release feed, or the updater key | `src/update.ts`, `src-tauri/tauri.conf.json` under `plugins.updater`, and `scripts/release-assets.mjs` | D25 — the update check is the app's only network request, and the manifest is written from the signatures the build produced |
 | a distribution channel, or whether a channel checks for updates | `src/channel.ts`, `scripts/build-channel.mjs`, `src/update.ts`, and `docs/DISTRIBUTION.md` | D33 — the channel is baked into the bundle; MAS makes no request, while direct and Microsoft Store keep D25 |
 | a Mac App Store build or submission step | `docs/MAS.md`, `scripts/mas-build.sh`, `src/channel.ts`, and `docs/DISTRIBUTION.md` | D33 — the App Store owns installation and updates; every MAS build must carry the `mas` channel |
@@ -73,8 +75,11 @@ when the language changes. `locale.test.ts` fails if a table's keys differ.
 
 `pnpm lint:rust` runs, in order:
 
-1. `cargo fmt --all -- --check`
-2. `cargo clippy --workspace --all-targets`
+1. `node scripts/stage-cli.mjs --profile debug` — stages the `wtc` sidecar that
+   `src-tauri` bundles, because Tauri's build script resolves `externalBin` at
+   compile time
+2. `cargo fmt --all -- --check`
+3. `cargo clippy --workspace --all-targets`
 
 What that fails on is declared in `[workspace.lints]` in the root `Cargo.toml`:
 

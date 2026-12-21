@@ -15,6 +15,16 @@ The Microsoft Store build is MSIX, so the Store owns installation and updates;
 it makes no update request. The Mac App Store build is updated by the App Store
 and makes no update request either.
 
+Every channel bundles the `wtc` CLI sidecar next to the application binary and
+ships the agent skill in the front end. Settings → **Install CLI** installs it
+without a network request: a launcher that calls the bundled binary at
+`~/.local/bin/wtc` on macOS, or a stable copy at
+`%LOCALAPPDATA%\Worktree Cleaner\bin\wtc.exe` on Windows (the Store package
+lives under a versioned directory). The sandboxed Mac App Store build disables
+the installer, the host refuses it, and Settings says so; copying the skill uses
+only the clipboard. Standalone `wtc` release binaries are published on the
+direct GitHub release only.
+
 ## The three builds
 
 ### Direct GitHub

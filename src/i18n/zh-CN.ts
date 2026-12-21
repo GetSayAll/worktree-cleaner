@@ -1446,7 +1446,26 @@ export const zhCN = {
     light: "浅色",
     dark: "深色",
     pathAbbrevBefore: "路径以缩写形式显示，例如",
-    pathAbbrevAfter: "；写出的始终是完整绝对路径"
+    pathAbbrevAfter: "；写出的始终是完整绝对路径",
+    cliTitle: "CLI 与 Agent Skill",
+    cliCommand: "命令行工具",
+    cliCommandHint: "使用随本应用打包的 CLI，为编码 agent 安装 wtc 命令。",
+    installCli: "安装 CLI",
+    installingCli: "正在安装…",
+    cliInstalled: (path: string) => `已安装到 ${path}`,
+    cliInstalledNotOnPath: (path: string, directory: string) =>
+      `已安装到 ${path}。如果终端找不到 wtc，请把 ${directory} 加入 PATH。`,
+    cliInstallConflict: (path: string) =>
+      `${path} 已存在，且不是 Worktree Cleaner 安装的。`,
+    cliBundleMissing: "应用旁未找到内置的 CLI，或它不可执行，这个构建可能不完整。",
+    cliInstallNoHome: "无法确定用户主目录。",
+    cliInstallFailed: "无法安装 CLI，请检查目标目录的权限。",
+    cliInstallUnavailable: "App Store 构建不能安装命令行工具。",
+    agentSkill: "Agent Skill",
+    agentSkillHint: "SKILL.md 告诉编码 agent 先扫描、查看计划，再只清理用户确认的内容。",
+    copySkill: "复制 Skill",
+    skillCopied: "已把 Skill 复制到剪贴板。",
+    skillCopyFailed: "无法把 Skill 复制到剪贴板。"
   },
   update: {
     title: "更新",

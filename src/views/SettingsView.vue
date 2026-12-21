@@ -17,10 +17,12 @@ import {
 } from "../update";
 import {
   clearLog as clearLogFile,
+  installCli,
   isDesktop,
   logPath as resolveLogPath,
   revealInFileManager
 } from "../platform";
+import { AGENT_SKILL_TEXT } from "../skill";
 
 const desktop = isDesktop();
 
@@ -81,7 +83,7 @@ const logFile = ref<string | null>(null);
 const logNotice = ref<"open" | "clear" | null>(null);
 
 onMounted(async () => {
-  logFile.value = await resolveLogPath();
+  if (desktop) logFile.value = await resolveLogPath().catch(() => null);
   await refreshHistory();
 });
 
@@ -169,6 +171,114 @@ const updateStatus = computed(() => {
 
 /** The release notes that came with the update, if there were any. */
 const updateNotes = computed(() => updateState.notes ?? "");
+
+// ---- CLI and agent skill ---------------------------------------------------
+
+/**
+ * Installing the CLI writes outside the app's own container, so the Mac App
+ * Store's sandboxed build cannot do it. The browser preview has no host either.
+ * The button stays visible and disabled with the reason beside it.
+ */
+const cliInstallAvailable = desktop && DISTRIBUTION_CHANNEL !== "mas";
+const cliHint = computed(() => {
+  if (!desktop) return messages.app.desktopOnly;
+  if (DISTRIBUTION_CHANNEL === "mas") return messages.settings.cliInstallUnavailable;
+  return messages.settings.cliCommandHint;
+});
+
+const installingCli = ref(false);
+type CliNotice =
+  | { kind: "ok"; path: string; directory: string; onPath: boolean }
+  | {
+      kind: "error";
+      failure: "no_home" | "missing_binary" | "conflict" | "unavailable" | "io";
+      path?: string;
+    };
+const cliNotice = ref<CliNotice | null>(null);
+const skillCopied = ref(false);
+const skillCopyFailed = ref(false);
+let skillTimer: number | null = null;
+
+/** The notice in the active language, rebuilt when the language changes. */
+const cliNoticeText = computed(() => {
+  const notice = cliNotice.value;
+  if (!notice) return "";
+  if (notice.kind === "ok") {
+    return notice.onPath
+      ? messages.settings.cliInstalled(notice.path)
+      : messages.settings.cliInstalledNotOnPath(notice.path, notice.directory);
+  }
+  switch (notice.failure) {
+    case "no_home":
+      return messages.settings.cliInstallNoHome;
+    case "missing_binary":
+      return messages.settings.cliBundleMissing;
+    case "conflict":
+      return messages.settings.cliInstallConflict(notice.path ?? "");
+    case "unavailable":
+      return messages.settings.cliInstallUnavailable;
+    default:
+      return messages.settings.cliInstallFailed;
+  }
+});
+
+/** Turns the host's failure code into a state the view renders in any language. */
+function cliInstallFailure(error: unknown): Extract<CliNotice, { kind: "error" }> {
+  const failure =
+    typeof error === "object" && error !== null
+      ? (error as { code?: unknown; path?: unknown })
+      : null;
+  switch (failure?.code) {
+    case "no_home":
+      return { kind: "error", failure: "no_home" };
+    case "missing_binary":
+      return { kind: "error", failure: "missing_binary" };
+    case "file_conflict":
+      return {
+        kind: "error",
+        failure: "conflict",
+        path: typeof failure.path === "string" ? failure.path : ""
+      };
+    case "unavailable":
+      return { kind: "error", failure: "unavailable" };
+    default:
+      return { kind: "error", failure: "io" };
+  }
+}
+
+async function onInstallCli() {
+  if (!cliInstallAvailable || installingCli.value) return;
+  installingCli.value = true;
+  cliNotice.value = null;
+  try {
+    const result = await installCli();
+    cliNotice.value = {
+      kind: "ok",
+      path: result.path,
+      directory: result.directory,
+      onPath: result.on_path
+    };
+  } catch (error) {
+    cliNotice.value = cliInstallFailure(error);
+  } finally {
+    installingCli.value = false;
+  }
+}
+
+async function onCopySkill() {
+  skillCopyFailed.value = false;
+  try {
+    await navigator.clipboard.writeText(AGENT_SKILL_TEXT);
+    skillCopied.value = true;
+    if (skillTimer !== null) window.clearTimeout(skillTimer);
+    skillTimer = window.setTimeout(() => {
+      skillCopied.value = false;
+    }, 1800);
+  } catch {
+    skillCopied.value = false;
+    skillCopyFailed.value = true;
+  }
+}
 </script>
 
 <template>
@@ -403,6 +513,55 @@ const updateNotes = computed(() => updateState.notes ?? "");
         </div>
         <div class="setting-row__control">
           <p v-if="updateNotes" class="faint tiny">{{ updateNotes }}</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h2>{{ messages.settings.cliTitle }}</h2></div>
+      <div class="setting-row">
+        <div class="setting-row__label">
+          <div class="setting-row__name">{{ messages.settings.cliCommand }}</div>
+          <div class="setting-row__hint">{{ cliHint }}</div>
+        </div>
+        <div class="setting-row__control">
+          <div class="row-wrap">
+            <button
+              class="btn"
+              data-action="install-cli"
+              :disabled="!cliInstallAvailable || installingCli"
+              @click="onInstallCli"
+            >
+              {{ installingCli ? messages.settings.installingCli : messages.settings.installCli }}
+            </button>
+            <span
+              v-if="cliNotice"
+              class="field__hint"
+              :class="cliNotice.kind === 'error' ? 'field__hint--warn' : ''"
+              aria-live="polite"
+            >
+              {{ cliNoticeText }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row__label">
+          <div class="setting-row__name">{{ messages.settings.agentSkill }}</div>
+          <div class="setting-row__hint">{{ messages.settings.agentSkillHint }}</div>
+        </div>
+        <div class="setting-row__control">
+          <div class="row-wrap">
+            <button class="btn" data-action="copy-skill" @click="onCopySkill">
+              {{ skillCopied ? messages.common.copied : messages.settings.copySkill }}
+            </button>
+            <span v-if="skillCopied" class="field__hint" aria-live="polite">
+              {{ messages.settings.skillCopied }}
+            </span>
+            <span v-if="skillCopyFailed" class="field__hint field__hint--warn" aria-live="polite">
+              {{ messages.settings.skillCopyFailed }}
+            </span>
+          </div>
         </div>
       </div>
     </div>

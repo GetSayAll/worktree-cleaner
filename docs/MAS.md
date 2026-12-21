@@ -6,9 +6,10 @@ the signing and upload checks, and the submission flow. The build entry point is
 credentials still live outside the repository.
 
 The App Store owns installation and updates for this channel. The bundle must
-carry `VITE_APP_CHANNEL=mas`; then Settings hides the update check, and the app
-makes no request to the GitHub release feed. A build without that channel keeps
-the direct update path and must not be submitted as the App Store build.
+carry `VITE_APP_CHANNEL=mas`; then Settings hides the update check, the host
+refuses the CLI installer, and the app makes no request to the GitHub release
+feed. A build without that channel keeps the direct update path and must not be
+submitted as the App Store build.
 
 ## 1. Credentials
 
@@ -33,6 +34,8 @@ The repository entry point is `scripts/mas-build.sh`. It:
 - copies and embeds the `MAC_APP_STORE` profile with mode `644`;
 - builds a universal Tauri app with the `mas` channel;
 - signs the app with the Apple Distribution identity;
+- verifies the bundled `wtc` sidecar exists, is universal and passes strict
+  signature verification;
 - creates and signs the `.pkg` with the Mac Installer Distribution identity;
 - verifies the bundle id, version, build number, entitlements, profile and
   package signature.
@@ -71,12 +74,16 @@ signed package is written under `release/mas/`; the app itself is under
 
 - [ ] The bundle identifier is `com.getsayall.worktree-cleaner`.
 - [ ] `codesign --verify --deep --strict` accepts the `.app`.
+- [ ] `Contents/MacOS/wtc` exists, is executable, reports both `x86_64` and
+      `arm64` from `lipo -archs`, and passes `codesign --verify --strict`.
 - [ ] `codesign -d --entitlements :-` shows the App Sandbox, outbound
       networking and user-selected file access used by `scripts/mas-build.sh`.
 - [ ] `pkgutil --check-signature` accepts the `.pkg`.
 - [ ] The app opens on a clean Mac and Settings says **Updates are delivered by
       the App Store**.
 - [ ] Settings has no **Check for updates** button.
+- [ ] Settings disables **Install CLI** and explains that the App Store build
+      cannot install a command-line tool; **Copy skill** still works.
 - [ ] The app makes no request to `github.com` when it starts. The channel test
       and the hidden control are the repository evidence; a network capture is
       the release evidence.
@@ -127,7 +134,8 @@ GitHub feed; do not assume the channel change reached it.
       separately and matches `MAS_VERSION`.
 - [ ] `scripts/mas-build.sh` received `VITE_APP_CHANNEL=mas` through its wrapper.
 - [ ] The `.pkg` and `.app` signatures verify.
-- [ ] Settings shows App Store-managed updates and no check control.
+- [ ] The sidecar check passed and Settings shows App Store-managed updates,
+      no check control, and a disabled **Install CLI** button.
 - [ ] The App Store Connect version and build number are correct.
 - [ ] The build has passed TestFlight or the team's clean-Mac smoke test.
 - [ ] The version is submitted, approved and released in App Store Connect.

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/worktree-core", "src-tauri"]
+members = ["crates/worktree-core", "crates/worktree-cli", "src-tauri"]
 resolver = "2"
 
 [workspace.package]

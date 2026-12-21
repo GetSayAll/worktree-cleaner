@@ -31,6 +31,13 @@ app=$binary_dir/$product_name.app
 contents=$app/Contents
 mkdir -p "$contents/MacOS" "$contents/Resources"
 ln -sfn "$binary" "$contents/MacOS/$product_name"
+# Tauri copies the bundled CLI sidecar next to the binary before the runner
+# wraps it in the .app; link it into the bundle where the packaged layout keeps it.
+for sidecar in "$binary_dir/wtc" "$binary_dir/wtc.exe"; do
+  if [ -f "$sidecar" ]; then
+    ln -sfn "$sidecar" "$contents/MacOS/$(basename -- "$sidecar")"
+  fi
+done
 
 plist=$contents/Info.plist
 plutil -create xml1 "$plist"

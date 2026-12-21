@@ -422,4 +422,28 @@ describe("the Rust-to-TypeScript field contract", () => {
       }
     }
   });
+
+  it("keeps the CLI plan thresholds in step with the desktop plan", () => {
+    // The CLI builds a plan without the UI, so its high-risk thresholds and the
+    // default artifact size live in Rust as well. They are the same D13 rules;
+    // drifting one side would make the same selection need confirmation in only
+    // one place.
+    const plan = readFileSync(
+      fileURLToPath(new URL("../crates/worktree-cli/src/plan.rs", import.meta.url)),
+      "utf8"
+    );
+    const state = readFileSync(join(srcDir, "state.ts"), "utf8");
+    const count = /ACK_COUNT_THRESHOLD[^=]*= (\d+)/;
+    const size = /ACK_SIZE_THRESHOLD_BYTES[^=]*= (\d+) \* 1024 \* 1024 \* 1024/;
+    expect(plan.match(count)?.[1]).toBe(state.match(count)?.[1]);
+    expect(plan.match(size)?.[1]).toBe(state.match(size)?.[1]);
+    expect(plan.match(size)?.[1]).toBe("10");
+
+    const cli = readFileSync(
+      fileURLToPath(new URL("../crates/worktree-cli/src/cli.rs", import.meta.url)),
+      "utf8"
+    );
+    expect(cli).toMatch(/default_value_t = 10, value_name = "MB"/);
+    expect(state).toMatch(/min_artifact_mb: 10,/);
+  });
 });

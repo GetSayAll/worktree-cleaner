@@ -54,7 +54,7 @@ done
 die() { echo "mas-build: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
 
-for command_name in cargo codesign git node pnpm plutil rustup security shasum xcrun; do
+for command_name in cargo codesign git lipo node pnpm plutil rustup security shasum xcrun; do
   command -v "$command_name" >/dev/null 2>&1 || die "required command is unavailable: $command_name"
 done
 [[ -x /usr/libexec/PlistBuddy ]] || die "required command is unavailable: /usr/libexec/PlistBuddy"
@@ -206,6 +206,14 @@ codesign --verify --deep --strict --verbose=2 "$APP"
 SIGNING_AUTHORITIES="$(codesign -dv --verbose=4 "$APP" 2>&1)"
 grep -Eq 'Authority=(Apple Distribution|3rd Party Mac Developer Application)' <<< "$SIGNING_AUTHORITIES" \
   || die "the app is not signed with an Apple Distribution identity"
+
+CLI="$APP/Contents/MacOS/wtc"
+[[ -x "$CLI" ]] || die "the bundled CLI was not produced at $CLI"
+lipo -archs "$CLI" | grep -q 'x86_64' \
+  || die "the bundled CLI is not universal"
+lipo -archs "$CLI" | grep -q 'arm64' \
+  || die "the bundled CLI is not universal"
+codesign --verify --strict --verbose=2 "$CLI"
 
 ENTITLEMENTS_OUT="$BUILD_DIR/app.entitlements"
 codesign -d --entitlements :- "$APP" > "$ENTITLEMENTS_OUT" 2>/dev/null

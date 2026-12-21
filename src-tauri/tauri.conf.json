@@ -4,9 +4,9 @@
   "version": "1.0.2",
   "identifier": "com.getsayall.worktree-cleaner",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "node scripts/stage-cli.mjs --profile debug && pnpm dev",
     "devUrl": "http://localhost:2430",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "node scripts/stage-cli.mjs --profile release && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -34,6 +34,7 @@
   "bundle": {
     "active": true,
     "targets": ["app", "dmg"],
+    "externalBin": ["binaries/wtc"],
     "createUpdaterArtifacts": true,
     "category": "DeveloperTool",
     "publisher": "GetSayAll",

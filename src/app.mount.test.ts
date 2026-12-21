@@ -5,6 +5,7 @@ import App from "./App.vue";
 import { messages } from "./i18n";
 import { mockCacheSnapshot, mockGeneratedCacheSnapshot, mockSnapshot } from "./mock/snapshot";
 import * as state from "./state";
+import { AGENT_SKILL_TEXT } from "./skill";
 import type { WorktreeRecord } from "./types";
 
 // The other tests exercise modules in isolation; this one mounts the real app.
@@ -532,6 +533,50 @@ describe("the app shell", () => {
     state.projectPath.value = "";
     state.view.value = "welcome";
     state.snapshot.value = null;
+    app.unmount();
+    host.remove();
+  });
+
+  it("offers the CLI install and skill copy actions in Settings", async () => {
+    // The browser preview has no desktop host to install a launcher, so the
+    // button must be disabled rather than failing on a click. Copying the skill
+    // only needs the clipboard and works here too, against the bundled file.
+    const writes: string[] = [];
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          writes.push(text);
+        }
+      }
+    });
+
+    const { app, host } = mountApp();
+    state.view.value = "settings";
+    await nextTick();
+
+    const install = host.querySelector<HTMLButtonElement>('[data-action="install-cli"]');
+    expect(install, "the Install CLI button is missing").not.toBeNull();
+    expect(install?.disabled).toBe(true);
+
+    const copy = host.querySelector<HTMLButtonElement>('[data-action="copy-skill"]');
+    expect(copy, "the Copy skill button is missing").not.toBeNull();
+    copy?.click();
+    await settle();
+    await nextTick();
+
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toBe(AGENT_SKILL_TEXT);
+    expect(writes[0]).toContain("name: worktree-cleaner");
+    expect(copy?.textContent).toContain(messages.common.copied);
+
+    if (originalClipboard) {
+      Object.defineProperty(navigator, "clipboard", originalClipboard);
+    } else {
+      delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+    }
+    state.view.value = "welcome";
     app.unmount();
     host.remove();
   });

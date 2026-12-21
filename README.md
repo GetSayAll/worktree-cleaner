@@ -88,11 +88,113 @@ install and no server to run.
 ### Git is built in
 
 The app links the Git implementation instead of calling a `git` program: libgit2
-for repository reads and gix for worktree removal. There is no command-line tool
-to install, no Xcode Command Line Tools requirement, and no child process. A fresh
+for repository reads and gix for worktree removal. There is no Git command-line
+tool to install, no Xcode Command Line Tools requirement, and no child process. A fresh
 Mac or Windows machine can scan and clean a repository without a developer
 toolchain. Ignore rules and hooks never come from the machine; the checkout's
 line-ending, case, file-mode and symlink settings are honored.
+
+---
+
+## CLI and agent skill (no app required)
+
+The same scanner and executor ship as a command-line tool, `wtc`, with an agent
+skill that tells coding agents how to use it safely. Neither needs the desktop
+app installed.
+
+### Install the CLI
+
+If you have the desktop app, open **Settings → CLI and agent skill** and click
+**Install CLI**. The app installs the CLI it already bundles as
+`~/.local/bin/wtc` on macOS (a small launcher that calls the bundled binary, so
+an app update updates it) and as
+`%LOCALAPPDATA%\Worktree Cleaner\bin\wtc.exe` on Windows (click **Install CLI**
+again after an app update to refresh the copy). No network request is made; the
+app shows the installed path and whether the folder is on the `PATH` the app
+inherited. A terminal's login `PATH` can differ, so add the shown folder if
+`wtc` is not found there.
+
+Without the app, download the standalone CLI from the
+[Releases page](https://github.com/GetSayAll/worktree-cleaner/releases) and put
+it on your PATH:
+
+```bash
+# macOS
+mkdir -p ~/.local/bin
+curl -fL https://github.com/GetSayAll/worktree-cleaner/releases/latest/download/wtc-macos-universal \
+  -o ~/.local/bin/wtc
+chmod +x ~/.local/bin/wtc
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+```powershell
+# Windows PowerShell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.local\bin" | Out-Null
+Invoke-WebRequest `
+  https://github.com/GetSayAll/worktree-cleaner/releases/latest/download/wtc-windows-x86_64.exe `
+  -OutFile "$env:USERPROFILE\.local\bin\wtc.exe"
+$env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH"
+```
+
+To build it from source instead (Rust, CMake and a C compiler are needed for
+the vendored libgit2):
+
+```bash
+cargo build --release -p worktree-cli --bin wtc
+mkdir -p ~/.local/bin
+install -m 755 target/release/wtc ~/.local/bin/wtc
+```
+
+```powershell
+# Windows PowerShell
+cargo build --release -p worktree-cli --bin wtc
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.local\bin" | Out-Null
+Copy-Item target\release\wtc.exe "$env:USERPROFILE\.local\bin\wtc.exe"
+```
+
+### Install the agent skill
+
+The skill lives in one file, [`skills/worktree-cleaner/SKILL.md`](skills/worktree-cleaner/SKILL.md).
+Copy it into your agent's skills folder, for example:
+
+```bash
+mkdir -p ~/.codex/skills/worktree-cleaner
+cp skills/worktree-cleaner/SKILL.md ~/.codex/skills/worktree-cleaner/SKILL.md
+```
+
+Without a local checkout, fetch the same file directly:
+
+```bash
+mkdir -p ~/.codex/skills/worktree-cleaner
+curl -fL https://raw.githubusercontent.com/GetSayAll/worktree-cleaner/main/skills/worktree-cleaner/SKILL.md \
+  -o ~/.codex/skills/worktree-cleaner/SKILL.md
+```
+
+`wtc skill` prints the same document, and **Settings → CLI and agent skill →
+Copy skill** in the desktop app copies it to the clipboard. The skill tells an
+agent to scan first, show the verdicts and evidence, build a plan, and run
+`wtc clean` only after the user confirms it — never to substitute raw `rm` or
+`git worktree remove`.
+
+### Quick use
+
+```bash
+wtc scan /path/to/repo --output snapshot.json
+wtc plan snapshot.json --output plan.json
+wtc clean --plan plan.json --snapshot snapshot.json --json
+```
+
+`wtc scan` is read-only. `wtc plan` selects Safe worktrees and Safe artifacts
+of at least 10 MB (plus any Safe artifact whose size is unknown) by default;
+pass `--select <path>` to choose exact items (Review items are allowed there,
+Unsafe items are refused). `wtc clean` re-checks every item and requires
+`--acknowledge` for plans with untracked files, five or more items, more than
+10 GB, or an unknown size. `--json` prints the structured result to stdout;
+`--output <file>` writes the same JSON to a file (keep snapshots outside the
+repository if its working tree must stay untouched). Exit codes: `0` success,
+`1` operation failed (including an unwritten audit log), `2` invalid arguments
+or safety refusal, `3` path not found, `4` not a Git repository, `5` permission
+denied. Run `wtc --help` for every option.
 
 ---
 
@@ -142,6 +244,10 @@ line-ending, case, file-mode and symlink settings are honored.
   check; a recognised extension alone is never a deletion decision.
 - **Keeps an audit log** of every deletion and every action, on the machine, in
   plain text. It is never uploaded.
+- **Ships a CLI and an agent skill.** `wtc` runs the same read-only scan, plan,
+  and executor without the desktop app; `skills/worktree-cleaner/SKILL.md` gives
+  coding agents the safe workflow. Settings can install the CLI and copy the
+  skill.
 
 ### Scope
 
@@ -156,13 +262,17 @@ only when ownership and regenerability can be proven from a standard marker, an
 official tool cache location, a native tool API, or explicit user configuration;
 the app does not hardcode an agent's private directory layout. Session histories,
 transcripts, credentials, documents, and other evidence are never cache records.
-General OS caches and administrator-owned assets remain out of scope.
+General OS caches and administrator-owned assets remain out of scope. The CLI and
+agent skill cover the project surfaces — worktrees, build artifacts, and the
+disk-hygiene report in the snapshot; caches, simulators, tool data, containers,
+and virtual machines remain in the desktop app.
 
 ### Nothing leaves the machine
 
 The app makes exactly one network request: the check for a new version (see
 below). There is no telemetry, no usage data, no crash reporting, and no
-identifier of any kind.
+identifier of any kind. The CLI makes no network request at all, and installing
+it from the app uses the bundled binary.
 
 ---
 
@@ -221,7 +331,8 @@ The build needs Node.js 20+ with pnpm 10, a stable Rust toolchain with
 ```bash
 pnpm install
 pnpm test          # the front-end tests
-pnpm lint:rust     # cargo fmt --check and cargo clippy
+pnpm lint:rust     # stage the CLI sidecar, then cargo fmt --check and cargo clippy
+cargo test -p worktree-core -p worktree-cli  # the Rust tests
 pnpm build         # the production front end
 pnpm tauri dev     # the desktop app, with hot reload
 pnpm tauri build   # the installers
@@ -239,8 +350,8 @@ repository secrets, the manual checks, and the order they have to happen in.
 ```
 Vue 3 interface
    ↓ Tauri IPC
-Tauri 2 application host
-   ↓
+Tauri 2 application host        wtc CLI
+   ↓                             ↓
 worktree-core
    ├── Git worktree parsing
    ├── Git status and safety checks
@@ -249,7 +360,9 @@ worktree-core
 ```
 
 The core is a plain Rust crate with no Tauri dependency, so the same decisions
-are made in every form the project ships.
+are made in every form the project ships. The desktop app bundles the CLI as a
+sidecar; `crates/worktree-cli` is only the command-line adapter around the same
+core.
 
 ## Documentation
 

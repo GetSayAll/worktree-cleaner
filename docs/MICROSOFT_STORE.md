@@ -35,8 +35,8 @@ pwsh ./scripts/build-msix.ps1
 target, so this produces `target/x86_64-pc-windows-msvc/release/worktree-cleaner.exe`
 without an NSIS installer.
 
-`scripts/build-msix.ps1` stages the executable, licenses, manifest and assets
-under `target/msix/layout`, replaces the manifest version with the package
+`scripts/build-msix.ps1` stages the executable, the `wtc.exe` CLI sidecar, licenses,
+manifest and assets under `target/msix/layout`, replaces the manifest version with the package
 version, and calls `winapp pack`. The output is:
 
 ```text

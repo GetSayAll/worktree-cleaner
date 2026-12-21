@@ -20,6 +20,10 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::Emitter;
+use worktree_cli::install::{
+    install_cli as install_cli_launcher, install_cli_unavailable_for_channel, CliInstallError,
+    CliInstallOutcome,
+};
 use worktree_core::cache::{
     execute_cache_plan as core_execute_cache,
     execute_generated_cache_plan as core_execute_generated_cache,
@@ -77,6 +81,30 @@ impl ScanFailure {
                 detail,
             },
             ScanError::GitFailed(detail) => Self::GitUnavailable { detail },
+        }
+    }
+}
+
+/// Why installing the `wtc` command failed, as a stable code plus its path.
+#[derive(Debug, Serialize)]
+#[serde(tag = "code", rename_all = "snake_case")]
+enum CliInstallFailure {
+    NoHome,
+    MissingBinary { path: String },
+    FileConflict { path: String },
+    Unavailable,
+    Io { detail: String },
+}
+
+impl From<CliInstallError> for CliInstallFailure {
+    fn from(error: CliInstallError) -> Self {
+        match error {
+            CliInstallError::NoHome => Self::NoHome,
+            CliInstallError::MissingBinary(path) => Self::MissingBinary { path },
+            CliInstallError::FileConflict(path) => Self::FileConflict { path },
+            CliInstallError::Io { path, source } => Self::Io {
+                detail: format!("{path}: {source}"),
+            },
         }
     }
 }
@@ -553,6 +581,29 @@ async fn retire_clone(request: RetireCloneRequest) -> Result<ExecutionOutcome, S
     .map_err(|error| format!("the clone retirement task did not finish: {error}"))
 }
 
+/// The channel baked into the front end by `scripts/build-channel.mjs`; the
+/// Tauri process inherits the same variable during the Rust build.
+const DISTRIBUTION_CHANNEL: Option<&str> = option_env!("VITE_APP_CHANNEL");
+
+/// Installs the `wtc` command from the CLI bundled next to this app.
+///
+/// On Unix it writes a small launcher script, so an app update updates the CLI
+/// too; on Windows it copies the bundled `wtc.exe` to a stable user directory.
+/// No network request is made. The sandboxed App Store build refuses here too,
+/// even though its Settings button is already disabled.
+#[tauri::command]
+async fn install_cli() -> Result<CliInstallOutcome, CliInstallFailure> {
+    if install_cli_unavailable_for_channel(DISTRIBUTION_CHANNEL) {
+        return Err(CliInstallFailure::Unavailable);
+    }
+    tauri::async_runtime::spawn_blocking(install_cli_launcher)
+        .await
+        .map_err(|error| CliInstallFailure::Io {
+            detail: error.to_string(),
+        })?
+        .map_err(CliInstallFailure::from)
+}
+
 /// Where the operation log lives on this machine, so the settings page can show
 /// the path it is actually writing to instead of a guess.
 #[tauri::command]
@@ -714,7 +765,8 @@ pub fn run() {
             clear_log,
             log_activity,
             read_activity,
-            system_accent
+            system_accent,
+            install_cli
         ])
         .run(tauri::generate_context!())
         .expect("error while running Worktree Cleaner");

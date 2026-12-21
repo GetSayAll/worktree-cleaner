@@ -255,6 +255,9 @@ jobs:
             --version "$VERSION" \
             --bundle "target/x86_64-pc-windows-msvc/release/bundle" \
             --out release
+          CLI="target/x86_64-pc-windows-msvc/release/wtc.exe"
+          test -f "$CLI"
+          cp "$CLI" release/wtc-windows-x86_64.exe
 
       - uses: actions/upload-artifact@v4
         with:

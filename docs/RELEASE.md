@@ -16,13 +16,20 @@ publishes.** A release that nobody installed is not a release.
 | Trigger | a tag `v<version>`, pushed to `main` |
 | Build | `.github/workflows/release.yml` |
 | Store package | `pnpm tauri:build:msix` and `scripts/build-msix.ps1` on Windows; Microsoft Store re-signs the MSIX; see `docs/MICROSOFT_STORE.md` |
-| Artifacts | `Worktree-Cleaner_<version>_macos_universal.dmg`, `Worktree-Cleaner_<version>_macos_universal.app.tar.gz` (+ `.sig`), `Worktree-Cleaner_<version>_windows_x86_64-setup.exe`, `Worktree-Cleaner_<version>_windows_x86_64-updater-setup.exe` (+ `.sig`), `latest.json`, `SHA256SUMS` |
+| Artifacts | `Worktree-Cleaner_<version>_macos_universal.dmg`, `Worktree-Cleaner_<version>_macos_universal.app.tar.gz` (+ `.sig`), `Worktree-Cleaner_<version>_windows_x86_64-setup.exe`, `Worktree-Cleaner_<version>_windows_x86_64-updater-setup.exe` (+ `.sig`), `wtc-macos-universal`, `wtc-windows-x86_64.exe`, `latest.json`, `SHA256SUMS` |
 | Release | a **draft** on the Releases page; publishing it is a manual step |
 | Update | the direct build checks `latest.json` at launch and installs it on request (D25); Microsoft Store MSIX and Mac App Store builds are store-managed |
 
 The macOS build is universal: one archive answers for Apple silicon and for
 Intel. The updater asks for the key of the architecture it runs on, and the
 manifest publishes the same file under both keys.
+
+`wtc-macos-universal` and `wtc-windows-x86_64.exe` are the standalone CLI
+binaries. `scripts/stage-cli.mjs` builds the sidecar before the Tauri build (for
+a universal macOS build it also merges the two architectures with `lipo`); the
+macOS copy is signed with the Developer ID identity and covers both
+architectures, and the Windows copy is the sidecar included in the installers.
+Both are listed in `SHA256SUMS`.
 
 The Windows `-setup.exe` in the GitHub release is the normal bootstrapper
 installer. The Store package is an MSIX built from the same tagged source,
@@ -305,6 +312,9 @@ release, and each one has caught something.
       repository's own tests expect.
 - [ ] The **Trash** path works: delete one safe worktree, find it in the Trash,
       and put it back. This is D5 and it is checked by hand on every release.
+- [ ] Settings → **Install CLI** installs `wtc`, and `wtc --version` and
+      `wtc scan . --json` run from a terminal; **Copy skill** copies `SKILL.md`
+      whose text matches `skills/worktree-cleaner/SKILL.md`.
 
 ### 4.2 The Windows app
 
@@ -343,6 +353,8 @@ runtime; check that on the clean Store machine.
       `%APPDATA%\com.getsayall.worktree-cleaner` are gone.
 - [ ] If the direct installer is Authenticode-signed, `signtool verify /pa /all`
       accepts it and every PE file in the installed directory.
+- [ ] Settings → **Install CLI** installs `wtc.exe`, and `wtc --version` works
+      from a new terminal after the reported folder is on PATH.
 
 ### 4.3 The update path
 
@@ -367,6 +379,8 @@ runtime; check that on the clean Store machine.
       GitHub `-setup.exe`.
 - [ ] The entry in `CHANGELOG.md` names what changed and what had to be done by
       the reader, if anything.
+- [ ] `wtc-macos-universal` and `wtc-windows-x86_64.exe` are attached, appear in
+      `SHA256SUMS`, and the macOS binary passes `codesign --verify --strict`.
 
 ### 5.1 The Microsoft Store package
 
@@ -380,6 +394,9 @@ packaging, pricing and listing checklist. For each release:
 - [ ] Upload the MSIX to the submission and wait for `Validated`.
 - [ ] Confirm the build reports the `microsoft-store` channel; it does not check
       the GitHub feed and Settings says the Store owns updates.
+- [ ] Confirm the MSIX layout contains `wtc.exe` beside `worktree-cleaner.exe`;
+      Settings → **Install CLI** copies it to
+      `%LOCALAPPDATA%\Worktree Cleaner\bin\wtc.exe`.
 - [ ] Set the base price and scheduled restore, complete the age rating and
       listing, and submit for certification.
 - [ ] Install the certified Store build on a clean Windows machine and run the
@@ -391,8 +408,9 @@ packaging, pricing and listing checklist. For each release:
 
 | Command | What it covers |
 |---|---|
-| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, and the release scripts |
-| `pnpm lint:rust` | `cargo fmt --check` and `cargo clippy --workspace --all-targets` |
+| `pnpm test` | the front-end tests, the locale tables, the version, the update state machine, the agent skill, and the release scripts |
+| `pnpm lint:rust` | stage the CLI sidecar, then `cargo fmt --check` and `cargo clippy --workspace --all-targets` |
+| `cargo test -p worktree-core -p worktree-cli` | the core and CLI tests, including the CLIs scan/plan/clean contract |
 | `pnpm build` | `vue-tsc --noEmit` and the production build |
 | `pnpm test:layout` | the page grid in a real browser |
 | `pnpm test:theme` | the light and dark palettes in a real browser |

@@ -3,6 +3,7 @@
 /dist
 /.tauri
 /src-tauri/gen
+/src-tauri/binaries
 /.workbuddy
 /release
 /artifacts

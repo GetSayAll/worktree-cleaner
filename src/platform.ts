@@ -370,6 +370,31 @@ export async function readActivity(): Promise<ActivityEvent[]> {
   return invoke<ActivityEvent[]>("read_activity", {});
 }
 
+// ---- the CLI and agent skill ------------------------------------------------
+
+/** Where the desktop app installed the `wtc` command. */
+export interface CliInstallOutcome {
+  path: string;
+  directory: string;
+  on_path: boolean;
+}
+
+/**
+ * A stable code for a failed CLI install, plus the path the reason belongs to.
+ * The copy lives in the message table, not in the host error.
+ */
+export type CliInstallFailure =
+  | { code: "no_home" }
+  | { code: "missing_binary"; path: string }
+  | { code: "file_conflict"; path: string }
+  | { code: "unavailable" }
+  | { code: "io"; detail: string };
+
+/** Installs the `wtc` command from the CLI bundled with the desktop app. */
+export async function installCli(): Promise<CliInstallOutcome> {
+  return invoke<CliInstallOutcome>("install_cli", {});
+}
+
 // ---- the operating system ---------------------------------------------------
 
 /**

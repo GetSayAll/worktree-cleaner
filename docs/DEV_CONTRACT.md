@@ -331,7 +331,7 @@ measurement, Git tracking status, boundary detection.
 
 ### P2 · CLI skeleton and the snapshot JSON contract
 
-**Deliverables**: the `worktree-cleaner scan --json <path>` subcommand, the
+**Deliverables**: the `wtc scan --json <path>` subcommand, the
 `schema_version` field, serialisation, and the CLI argument and exit-code conventions.
 
 **Acceptance criteria**
@@ -442,17 +442,17 @@ guarantee is named next to it.
 | P1 | 4 · an escaping symlink is `Unsafe` with the target in evidence | Met |
 | P1 | 5 · a size-measurement timeout is reported honestly | **Renegotiated** — the criterion asked for `Review`; the verdict is now left alone and the size is recorded as `null` with a warning (decision 5) |
 | P1 | 6 · every `af.*` reason code has a test case | Met — all 11 codes |
-| P2 | CLI and snapshot contract criteria | Blocked — P2 not started |
-| P3 | 1 · offline over `file://`, a full review can be completed (D22) | Met for the sample data. Dropping in a snapshot file waits on P2, which has no output to drop |
-| P3 | 2 · the page matches the JSON item for item | Blocked — nothing to compare against until P2 |
+| P2 | CLI and snapshot contract criteria | Met — `crates/worktree-cli` builds `wtc`; `wtc scan --json <path>` emits the `ProjectSnapshot` contract with `schema_version` 4, and `crates/worktree-cli/tests/cli.rs` asserts the contract, D1 (the repository is unchanged after a scan), and distinct exit codes for a missing path (3), a non-repository (4), permission denial (5), invalid usage/safety refusal (2) and operation failure (1). The same reader rejects a newer `schema_version` with an upgrade message |
+| P3 | 1 · offline over `file://`, a full review can be completed (D22) | Met for the sample data. Dropping in a snapshot file waits on the browser preview as before; the CLI now produces the snapshot |
+| P3 | 2 · the page matches the JSON item for item | Blocked — the browser preview still reads the sample snapshot; the JSON contract is produced by `wtc scan` |
 | P3 | 3 · no delete button, no deletion call, no write path (D17) | **Renegotiated** — the preview and the desktop shell share one component set, so deletion calls exist in the bundle and only the desktop can reach them. The guarantee is behavioural: in a preview every entry point refuses, asserted by `app.mount.test.ts` (decision 6) |
-| P3 | 4 · a higher `schema_version` produces an upgrade message | Blocked — the gate belongs with P2's reader |
-| P3 | 5 · the exported plan is accepted by the CLI directly | Blocked — no CLI yet |
+| P3 | 4 · a higher `schema_version` produces an upgrade message | Met for the CLI reader — `wtc plan`/`wtc clean` inspect `schema_version` before deserialising and name the supported version; the browser preview does not read dropped snapshots yet |
+| P3 | 5 · the exported plan is accepted by the CLI directly | Met — `wtc clean --plan <file> --snapshot <file>` deserialises the `CleanupPlan` contract exported by the app; blockers, empty plans and D13 acknowledgement gates are enforced before `execute_plan` runs |
 | P3 | 6 · `src/mock/` is not referenced by production code | **Renegotiated** — the preview is part of the shipped bundle, so `mock/` stays by design and its pages are labelled as sample data; `vue-tsc --noEmit` is at zero errors and the build passes (decision 7) |
 | P3 | 7 · the hygiene page calls a rule met only where a check ran, and reports what it cannot see as not checked (D24) | Met — the audit's rule list, its situations and its copy are pinned to `docs/DISK_HYGIENE.md` by a Rust test that compiles the document in and a front-end test that walks both locale tables; the seven rules no scan can observe report `not checked` with the audit's own reason; `cleanup.rs` does not read the report, and a plan is unchanged by it |
 | P4 | 1 · macOS: the artifact directory is found in the Trash afterwards (D5), and worktree removal is reported as permanent | Met — an integration test moves a real directory through the real Trash and takes it back out; the result copy names worktree removal as permanent |
 | P4 | 2 · no leftovers after worktree removal, with `prune` as a follow-up (D6) | Met |
-| P4 | 3 · untracked files force confirmation, then `--force` | Met — `--force` is re-derived from the re-check and never parsed out of the plan, and the plan page shows the file list line by line before it lets the run start |
+| P4 | 3 · untracked files force confirmation, then `--force` | Met — `--force` is re-derived from the re-check and never parsed out of the plan, and the plan page shows the file list line by line before it lets the run start; `wtc plan` lists the same files and `wtc clean` refuses an unacknowledged `--force` plan until `--acknowledge` |
 | P4 | 4 · a whitelist hit blocks the item | Met |
 | P4 | 5 · a target whose identity or activity changed is skipped with a stated reason (D11) | Met |
 | P4 | 6 · a failure on one item does not affect the others (D14) | Met |
@@ -1053,6 +1053,47 @@ was checked to fail without the fix:
    MIT OR Apache-2.0; the license texts ship in `public/licenses/` and are listed
    in `ATTRIBUTION.md`.
 
+**Decided (2026-12-21)**
+
+1. **The CLI is `wtc`, and it is a thin adapter over `worktree-core`.** The
+   desktop binary is still `worktree-cleaner`, so the CLI cannot share that name
+   in the same workspace. `crates/worktree-cli` provides `scan` (read-only
+   `ProjectSnapshot` JSON), `plan` (the desktop selection rules over a
+   snapshot), `clean` (only a plan object, through the existing executor and
+   re-check), `workspace`, and `skill`. `scan --json` writes to stdout and
+   `--output <file>` writes the same JSON to a file; `plan` and `clean` follow
+   the same convention. Exit codes are 0 success, 1 operation failure (including
+   an unwritten audit log), 2 invalid arguments or safety refusal, 3 path/file
+   not found, 4 not a Git repository, 5 permission denied. The D13 gate counts
+   bundled artifacts as possible independent deletions because the executor
+   deletes them on their own when their worktree is skipped or fails. This
+   closes P2 and the CLI half of P3/P4 without changing any decision table.
+2. **The agent skill is one file.** `skills/worktree-cleaner/SKILL.md` is
+   embedded by the CLI with `include_str!` for `wtc skill` and imported by the
+   front end with Vite `?raw` for the copy button; `src/skill.test.ts` checks
+   the three copies are one. README documents installing the CLI from a release
+   binary (or building from source) and copying the skill without the app.
+3. **The desktop app bundles the CLI as a sidecar and installs it locally.**
+   `bundle.externalBin` carries `wtc`; `scripts/stage-cli.mjs` builds it for the
+   Tauri target (both thin architectures and the `lipo` universal binary for
+   `universal-apple-darwin`) before dev/build and before the Rust gate. The
+   Settings **Install CLI** button writes a small launcher calling the bundled
+   binary at `~/.local/bin/wtc` on Unix (so app updates update it), and copies
+   the bundled `wtc.exe` to `%LOCALAPPDATA%\Worktree Cleaner\bin\wtc.exe` on
+   Windows (a Store package's install directory is versioned, so a stable copy
+   is used). It reports whether the folder is on the app's inherited PATH,
+   refuses to overwrite a foreign Unix launcher or an unowned Windows copy, and
+   is disabled in the sandboxed Mac App Store build, where the host command
+   refuses it too. No network request is added; D25 stays "the update check is
+   the only request". **Copy skill** copies the embedded document to the
+   clipboard. Release assets gain `wtc-macos-universal` (the signed sidecar
+   copied unchanged) and `wtc-windows-x86_64.exe`; the MSIX layout copies the
+   sidecar alongside the main executable.
+4. **A snapshot from a newer schema is refused with an upgrade message.** The
+   CLI inspects `schema_version` before deserialising, so D20 holds on this
+   reader as well as in the UI: a higher version says to upgrade, a lower one
+   says to scan again.
+
 **Open**
 
 1. **How to verify the Windows Recycle Bin path**: D16 requires separate verification
@@ -1061,8 +1102,9 @@ was checked to fail without the fix:
    a real Windows machine; how Form A / Form B retain that record is still open.
 2. **How Form B's daemon is distributed**: as a `worktree-cleaner serve` subcommand
    (single binary) or as a separate executable.
-3. **Where `snapshot.json` is written**: stdout or a conventional default path, and
-   the artifact naming rule for CI.
+3. ~~**Where `snapshot.json` is written**~~ **Resolved 2026-12-21**: `wtc scan
+   --json` writes it to stdout; `--output <file>` also writes the same JSON to a
+   named file, and `wtc plan`/`wtc clean` use the same convention.
 4. ~~**Whether an artifact directory holding credential files should be blocked
    outright.**~~ **Resolved 2026-10-12**: it is blocked outright, by a new
    `af.credentials` code. The open question was whether to widen

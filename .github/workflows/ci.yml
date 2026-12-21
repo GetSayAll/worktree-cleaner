@@ -68,10 +68,10 @@ jobs:
       # The gate checked that the crate compiles and passed its lints, and never
       # ran a single test: the decision tables, the deletion guards and the executor
       # — the whole product — were verified on the developer's machine or not at
-      # all. `-p worktree-core` rather than `--workspace`, because the Tauri shell
-      # has no tests and linking it would cost minutes.
+      # all. `-p worktree-core -p worktree-cli` rather than `--workspace`, because
+      # the Tauri shell has no tests and linking it would cost minutes.
       - name: Rust tests
-        run: cargo test -p worktree-core
+        run: cargo test -p worktree-core -p worktree-cli
 
       - name: Production build
         run: pnpm build
@@ -114,7 +114,12 @@ jobs:
       # ships for Windows, so a test that only ever ran on the other platform is a
       # test of the wrong machine.
       - name: Rust tests
-        run: cargo test -p worktree-core
+        run: cargo test -p worktree-core -p worktree-cli
+
+      # The Tauri build script resolves the bundled CLI sidecar at compile time,
+      # so it has to be staged before `cargo check` compiles the desktop shell.
+      - name: Stage the CLI sidecar
+        run: pnpm stage:cli
 
       - name: Compile every target
         run: cargo check --workspace --all-targets

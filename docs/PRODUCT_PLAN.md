@@ -789,8 +789,12 @@ src/
     RetireCloneView.vue      whole-clone retirement confirmation
     ResultView.vue           execution result
     HistoryView.vue          history log
-    SettingsView.vue         settings
+    SettingsView.vue         settings, including the CLI install and agent-skill copy card
 ```
+
+The CLI and skill live beside the crates:
+- `crates/worktree-cli/` — the `wtc` command-line adapter and CLI installer
+- `skills/worktree-cleaner/SKILL.md` — the single-source agent skill
 
 The sample data deliberately covers every decision branch in the plan: the main working tree, a merged clean worktree, a worktree with uncommitted changes, a worktree that is unmerged and had activity within the last 3 days, a locked worktree, a worktree whose directory is gone, a git-tracked `build/`, a symlink pointing outside the project, and a `.nuxt` that times out during the scan.
 
@@ -827,7 +831,7 @@ The core functionality cannot be accomplished in a pure browser, so there is no 
 
 ### 10.3 Form A · read-only report
 
-- **Data source**: the `snapshot.json` output by `worktree-cleaner scan --json <path>`.
+- **Data source**: the `snapshot.json` output by `wtc scan --json <path>`.
 - **Web page capabilities**: display three levels and reasons, filter, sort, size threshold, export the cleanup plan JSON. **Contains no deletion or write capability whatsoever.**
 - **Differences from the UI prototype**: on the overview page and the plan page, "Execute cleanup" is replaced with "Export plan"; items in settings related to execution (strong protection, confirmation thresholds) serve only as plan export parameters, not as executable switches.
 - **Delivery form**: a single-file HTML (assets inlined), openable with no network and no server. All data is provided by the user, so it can be hosted directly as a public page without leaking any information.
@@ -902,4 +906,52 @@ about the user's files has to hold for the network too, not only for the disk.
 
 This is D25 for the direct and Microsoft Store builds; the Mac App Store build
 is store-managed under D33. `docs/RELEASE.md` has the release process.
+
+### 10.7 CLI and agent skill
+
+The CLI binary is `wtc`, built from `crates/worktree-cli` as a thin adapter over
+`worktree-core`; the desktop application binary keeps the name `worktree-cleaner`.
+It covers the project surfaces: worktrees, build artifacts, and the read-only
+disk-hygiene report carried in the snapshot. System caches, simulators, tool
+data, containers, and virtual machines remain desktop-app surfaces.
+
+- `wtc scan <path> [--json] [--output <file>]` runs the same read-only scan as the
+  desktop app and writes the `ProjectSnapshot` contract (section 10.5) to stdout
+  or a file. Its flags carry the scan knobs (depth, timeouts, activity days,
+  untracked-as-unsafe, whitelist). Path failures have distinct exit codes: 3 for a
+  missing path, 4 for a non-repository, 5 for permission denied; 2 is invalid
+  usage or a safety refusal, and 1 is an operation failure.
+- `wtc plan <snapshot.json> [--select <path>]... [--min-artifact-mb <n>]` builds a
+  `CleanupPlan` with the same default selection as the desktop page (Safe items;
+  artifacts at or above 10 MB, plus any Safe artifact with an unknown size).
+  `--select` chooses exact paths; Review items are permitted there because the
+  selection is the confirmation, Unsafe items are refused. Whitelist hits become
+  blockers and leave both channels, and the D13 thresholds produce `ack_reasons`
+  (a bundled artifact counts as a possible independent deletion because the
+  executor deletes it on its own if its worktree is skipped or fails).
+- `wtc clean --plan <file> --snapshot <file> [--acknowledge]` executes only the
+  plan object through `worktree-core::cleanup`, so D5, D6, D11 and D14 hold
+  unchanged. It refuses blockers, empty plans, and any plan needing D13
+  acknowledgement until `--acknowledge` is passed.
+- `wtc workspace <path>` discovers repositories read-only; `wtc skill` prints the
+  agent skill; `wtc --help` lists the exit codes.
+
+The agent skill is one source file, `skills/worktree-cleaner/SKILL.md`. The CLI
+embeds it with `include_str!` for `wtc skill`, and the front end imports the same
+file with Vite `?raw` for the copy button; a test asserts all three are the same
+document.
+
+The desktop application bundles the CLI as a Tauri sidecar (`bundle.externalBin`,
+staged by `scripts/stage-cli.mjs`). **Settings → CLI and agent skill** offers
+**Install CLI**: on macOS it writes a small launcher at `~/.local/bin/wtc` that
+calls the bundled CLI (so app updates update it), and on Windows it copies
+`wtc.exe` to `%LOCALAPPDATA%\Worktree Cleaner\bin\wtc.exe` (a Store package's
+install path changes with every update, so a stable copy is used and refreshing
+it is another click). It reports whether the folder is on the app's inherited
+PATH, makes no network request, refuses to overwrite a foreign Unix launcher or
+an unowned Windows copy, and is unavailable in the sandboxed Mac App Store build
+(where the host command refuses it too). **Copy skill** copies `SKILL.md` to the clipboard.
+The release workflow publishes `wtc-macos-universal` and
+`wtc-windows-x86_64.exe` beside the app assets (the macOS copy is signed), so
+agents can install the CLI without the app; README has the commands.
 

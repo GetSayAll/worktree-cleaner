@@ -1553,7 +1553,30 @@ export const en = {
     light: "Light",
     dark: "Dark",
     pathAbbrevBefore: "Paths are shown using abbreviations like",
-    pathAbbrevAfter: "; the full absolute path is written out"
+    pathAbbrevAfter: "; the full absolute path is written out",
+    cliTitle: "CLI and agent skill",
+    cliCommand: "Command-line tool",
+    cliCommandHint:
+      "Installs the wtc command for coding agents from the CLI bundled with this app.",
+    installCli: "Install CLI",
+    installingCli: "Installing…",
+    cliInstalled: (path: string) => `Installed at ${path}`,
+    cliInstalledNotOnPath: (path: string, directory: string) =>
+      `Installed at ${path}. If wtc is not found in a terminal, add ${directory} to your PATH.`,
+    cliInstallConflict: (path: string) =>
+      `${path} already exists and was not installed by Worktree Cleaner.`,
+    cliBundleMissing:
+      "The bundled CLI was missing or not executable next to the app. This build may be incomplete.",
+    cliInstallNoHome: "The home folder could not be determined.",
+    cliInstallFailed:
+      "The CLI could not be installed. Check permissions for the destination folder.",
+    cliInstallUnavailable: "The App Store build cannot install a command-line tool.",
+    agentSkill: "Agent skill",
+    agentSkillHint:
+      "SKILL.md teaches coding agents to scan first, review the plan, and clean only what they confirm.",
+    copySkill: "Copy skill",
+    skillCopied: "Skill copied to the clipboard.",
+    skillCopyFailed: "The skill could not be copied to the clipboard."
   },
   update: {
     title: "Updates",

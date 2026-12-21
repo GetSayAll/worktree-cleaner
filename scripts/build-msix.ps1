@@ -35,6 +35,13 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Layout "Assets") | Out-Nul
 New-Item -ItemType Directory -Force -Path (Join-Path $Layout "resources") | Out-Null
 
 Copy-Item $Exe $Layout
+# The desktop app installs this bundled CLI; it must sit next to the main
+# executable inside the package.
+$Cli = Join-Path $Target "wtc.exe"
+if (-not (Test-Path $Cli)) {
+  throw "The Tauri build did not produce the bundled CLI at $Cli. Run pnpm tauri:build:msix first."
+}
+Copy-Item $Cli $Layout
 Copy-Item (Join-Path $Root "src-tauri\msix\Package.appxmanifest") $Layout
 Copy-Item (Join-Path $Root "src-tauri\msix\Assets\*") (Join-Path $Layout "Assets")
 

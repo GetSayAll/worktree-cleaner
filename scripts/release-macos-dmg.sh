@@ -142,6 +142,12 @@ lipo -archs "$APP/Contents/MacOS/worktree-cleaner" | grep -q 'x86_64' \
   || die "the app is not universal"
 lipo -archs "$APP/Contents/MacOS/worktree-cleaner" | grep -q 'arm64' \
   || die "the app is not universal"
+CLI="$APP/Contents/MacOS/wtc"
+[[ -x "$CLI" ]] || die "the bundled CLI was not produced at $CLI"
+lipo -archs "$CLI" | grep -q 'x86_64' \
+  || die "the bundled CLI is not universal"
+lipo -archs "$CLI" | grep -q 'arm64' \
+  || die "the bundled CLI is not universal"
 
 # ------------------------------------------------------------ dmg notarization
 
@@ -169,13 +175,21 @@ node scripts/release-assets.mjs collect \
   --bundle "$BUNDLE_DIR" \
   --out "$OUT_DIR"
 
+# The standalone CLI asset is the same universal sidecar the app bundles. Copy it
+# unchanged so it keeps the signature and notarization the app bundle carries.
+CLI_ASSET="$OUT_DIR/wtc-macos-universal"
+cp "$CLI" "$CLI_ASSET"
+chmod 0755 "$CLI_ASSET"
+codesign --verify --strict --verbose=2 "$CLI_ASSET"
+
 (
   cd "$OUT_DIR"
-  shasum -a 256 ./*.dmg > SHA256SUMS
+  shasum -a 256 ./*.dmg ./wtc-macos-universal > SHA256SUMS
   if (( WITH_UPDATER == 1 )); then
     shasum -a 256 ./*.app.tar.gz >> SHA256SUMS
   fi
   chmod 0644 ./*
+  chmod 0755 ./wtc-macos-universal
   cat SHA256SUMS
 )
 

@@ -10,8 +10,13 @@ on:
     paths:
       - ".github/workflows/msix.yml"
       - "package.json"
+      - "crates/worktree-cli/**"
       - "scripts/build-msix.ps1"
+      - "scripts/stage-cli.mjs"
+      - "skills/worktree-cleaner/**"
       - "src-tauri/msix/**"
+      - "src-tauri/src/lib.rs"
+      - "src-tauri/tauri.conf.json"
       - "src/channel.ts"
 
 permissions:

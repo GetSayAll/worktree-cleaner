@@ -304,7 +304,7 @@ Met is `--safe` on `--safe-bg`; failed is `--unsafe` on `--unsafe-bg`; pending i
 | Cleanup plan | checklist | page head, four stat cards, gates, two channel cards, confirmation, action bar |
 | Result | check circle | page head with actions, four stat cards, result table, action bar |
 | History | clock | page head, toolbar (type segments), timeline with dots, empty state |
-| Settings | sliders | page head, one card per settings group, rows in the anatomy above |
+| Settings | sliders | page head, one card per settings group, rows in the anatomy above; the CLI install and agent-skill copy actions use the same rows |
 | Scanning | search | page head, stage card with circular stage marks, trace |
 
 ## 8. Motion and accessibility
